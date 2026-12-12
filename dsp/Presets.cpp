@@ -43,7 +43,7 @@ std::vector<Def> signatureDefs()
          {{P_O1_SHAPE, 0}, {P_O2_SHAPE, 64}, {P_O2_DETUNE, 13}, {P_O1_LEVEL, 116}, {P_O2_LEVEL, 112}, {P_SUB, 26},
           {P_CUTOFF, 400}, {P_RESO, 30}, {P_TRACK, TR_HALF}, {P_FE_ATT, 42}, {P_FE_DEC, 72}, {P_FE_SUS, 70},
           {P_FE_REL, 62}, {P_FE_AMT, 70}, {P_FE_VEL, 1}, {P_AE_ATT, 20}, {P_AE_DEC, 72}, {P_AE_SUS, 118},
-          {P_AE_REL, 62}, {P_AE_VEL, 1}, {P_LFO_FREQ, 54}, {P_VINTAGE, 50}, {P_VINTAGE_MODE, 1}, {P_VCM, 85}, {P_DIST, 18},
+          {P_AE_REL, 62}, {P_AE_VEL, 1}, {P_LFO_FREQ, 54}, {P_VINTAGE, 50}, {P_VINTAGE_MODE, 1}, {P_VCM, 13}, {P_DIST, 0},
           {P_FX_ON, 1}, {P_FXA_TYPE, FX_OFF}, {P_FXB_TYPE, FX_HAL}, {P_FXB_MIX, 20}, {P_FXB_P1, 50}, {P_FXB_P2, 46},
           {P_SPREAD, 100}, {P_AT_AMT, 34}}},
         /* PAD: the OB pad as on the records - two saws detuned against each other, VCO 2 an octave up and quieter

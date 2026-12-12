@@ -5,6 +5,7 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- UNISON: the stacked voices now start and swell together instead of a few milliseconds apart
 
 ## 1.0.0
 - OBERBÜRGERMEISTER: the first version - a polysynth in the spirit of the Sequential OB-6, with 6 or 12 voices.

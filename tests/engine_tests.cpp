@@ -70,6 +70,40 @@ int main()
     static Engine e;
     const float LIMIT = 0.7085f;                 /* -3 dBFS */
 
+    /* UNISON: the stack's voices start and swell together, also when a new key takes voices that still ring
+       (they used to flam: some voices a few ms late, envelopes a little faster or slower each) */
+    {
+        e.prepare(48000.0);
+        e.panic();
+        Program pu = FACTORY[0];
+        pu.p[P_UNISON] = 1;
+        pu.p[P_UNI_VOICES] = 6;
+        pu.p[P_UNI_RETRIG] = 1;
+        pu.p[P_VINTAGE] = 127;
+        pu.p[P_VINTAGE_MODE] = 1;
+        pu.p[P_VCM] = 100;
+        pu.p[P_AE_ATT] = 40;
+        pu.p[P_AE_REL] = 70;
+        e.setProgram(pu);
+        e.setVoices(6);
+        for (int round = 0; round < 2; round++) {
+            e.noteOn(48 + round * 7, 0.8f);
+            float worst = 0.0f;
+            for (int b = 0; b < 40; b++) {
+                run(e, 96, 96);
+                float lo = 9.0f, hi = -9.0f;
+                for (int i = 0; i < 6; i++) {
+                    lo = std::min(lo, e.voiceAmp(i));
+                    hi = std::max(hi, e.voiceAmp(i));
+                }
+                worst = std::max(worst, hi - lo);
+            }
+            CHECK(worst < 0.02f, "unison round %d: the stack's voices apart by %.3f", round, worst);
+            e.noteOff(48 + round * 7);
+            run(e, 2400);                        /* (50 ms: the voices still ring when the next key comes) */
+        }
+    }
+
     /* the factory: the INIT PATCH and three SIGNATURE sounds */
     CHECK(NFACTORY == 4, "factory: %d programs, want 4", NFACTORY);
     CHECK(std::strcmp(FACTORY[0].name, "Init Patch") == 0, "the first program is not the Init Patch");

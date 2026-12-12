@@ -44,6 +44,7 @@ class Engine
 {
 public:
     float limiterGain() const { return limG; }
+    float voiceAmp(int i) const { return V[i].e[1].v; }   /* (for the tests) */
     Engine();
     void prepare(double sampleRate);
     void setProgram(const Program &p);

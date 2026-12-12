@@ -534,8 +534,30 @@ void Engine::unisonUpdate(bool newKey)
                     releaseVoice(V[i]);
                 V[i].gate = V[i].sus = false;
             }
-        for (int j = 0; j < n && j < nVoices; j++)
-            startVoice(V[j], K_UNI, note + offs[j], vel, dets[j], true);
+        /* a stack starts together: if one of its voices still rings and has to fade out first (4.5 ms), the others
+           wait for it, or the stack would flam like two players a hair apart */
+        bool wait = false;
+        for (int j = 0; j < n && j < nVoices; j++) {
+            const Voice &v = V[j];
+            wait = wait || ((v.e[1].st != ES_IDLE || v.e[2].st != ES_IDLE) && maxf(v.e[1].v, v.e[2].v) > 0.001f);
+        }
+        for (int j = 0; j < n && j < nVoices; j++) {
+            Voice &v = V[j];
+            if (!wait) {
+                startVoice(v, K_UNI, note + offs[j], vel, dets[j], true);
+                continue;
+            }
+            v.pend = true;
+            v.pnote = note + offs[j];
+            v.pkey = K_UNI;
+            v.pvel = vel;
+            v.pdet = dets[j];
+            v.key = K_UNI;
+            if (v.fade >= 1.0f)
+                v.fade = 0.9999f;
+            v.gate = false;
+            v.age = ++ageN;
+        }
     }
 }
 
@@ -917,6 +939,8 @@ void Engine::envChunk(Env &e, int ei, const Voice &v, float *tgt, float *k, int 
     float dt = (float)CH / sr;
     /* VINTAGE (Rev 4 mode): each voice's envelopes a little faster or slower, more as DETUNE turns */
     float tsc = (1.0f + (P[P_VINTAGE_MODE] ? v.vt[3] * (0.06f + 0.22f * (float)P[P_VINTAGE] / 127.0f) : 0.0f)) * vcm[v.idx].env;
+    if (v.key == K_UNI || (v.key >= K_ARP && P[P_UNISON]))
+        tsc = 1.0f;                              /* (a unison stack is one note: its voices' envelopes run in step) */
     if (e.st == ES_DELAY) {
         e.dly -= dt;
         if (e.dly <= 0.0f)

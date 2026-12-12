@@ -273,6 +273,7 @@ public:
     {
     }
     std::function<juce::RangedAudioParameter *()> param;   /* the parameter it chooses (none: it only shows) */
+    const std::vector<juce::Point<float>> &points() const { return pts; }   /* (in the panel's units) */
     void moveBy(float dy)                                   /* (its LEDs with it: they are kept in the panel's places) */
     {
         for (auto &q : pts)
@@ -1030,8 +1031,8 @@ constexpr float LO1 = 252, LO2 = 376;            /* the lower right's two rows *
 constexpr float V1[2] = {672, 752}, V2[3] = {840, 920, 1000};
 constexpr float MX[2] = {1098, 1176};
 constexpr float FL[3] = {1268, 1344, 1404};
-constexpr float EV[6] = {1464, 1530, 1596, 1662, 1728, 1794};
-constexpr float OUTX[2] = {1866, 1938};
+constexpr float EV[6] = {1471, 1536, 1601, 1666, 1731, 1796};
+constexpr float OUTX[2] = {1870, 1938};
 constexpr float CLX[4] = {664, 728, 798, 868};   /* TAP TEMPO, BPM, its digits, VALUE */
 constexpr float ARX[3] = {1032, 1096, 1162};     /* ON/OFF, OCTAVES, MODE */
 constexpr float SQX[2] = {1286, 1338};
@@ -1164,13 +1165,13 @@ void Panel::build()
     knob(CLX[1], TOPK, P_BPM);
     add<Seg>(*this, [this] { return juce::String((int)std::lround(proc.bpmNow.load())); }, 3)->setBounds(Rectangle<float>(66, 36).withCentre({CLX[2], TOPK}).toNearestInt());
     enc(CLX[3], TOPK, P_DIVIDE);
-    list(906, TOPK - 30, 5, P_DIVIDE);
-    list(950, TOPK - 30, 5, P_DIVIDE, 5);
+    list(910, TOPK - 30, 5, P_DIVIDE);
+    list(954, TOPK - 30, 5, P_DIVIDE, 5);
     /* ARPEGGIATOR: ON/OFF, OCTAVES (three LEDs), MODE (five LEDs) */
     tbtn(ARX[0], TOPK, P_ARP_ON);
     enc(ARX[1], TOPK, P_ARP_OCT);
     enc(ARX[2], TOPK, P_ARP_MODE);
-    list(1198, TOPK - 30, NARPMODE, P_ARP_MODE);
+    list(1202, TOPK - 30, NARPMODE, P_ARP_MODE);
     /* SEQUENCER: RECORD, PLAY */
     button(SQX[0], TOPK, [this] { proc.command(ObmProcessor::C_RECORD, proc.recording.load() ? 0 : 1); }, [this] { return proc.recording.load(); });
     tbtn(SQX[1], TOPK, P_SEQ_PLAY);
@@ -1458,19 +1459,33 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
 
     const Colour cy(0xff35d6ec);
     auto C = [](float x, float y, float w, float h) { return Rectangle<float>(w, h).withCentre({x, y}); };
-    auto label = [&](float x, float y, const String &t, float size = 10.5f) { drawLegend(g, t, C(x, y, 92.0f, 13.0f), size); };
+    printedLabels.clear();
+    auto note = [&](Rectangle<float> box, const String &t, float size, bool left) {   /* (the legend's ink, for the check) */
+        float h = legendSize(size), w = jmin(box.getWidth(), textWidth(font(Face::title, h).withExtraKerningFactor(0.03f), t));
+        auto r = left ? box.withWidth(w) : box.withSizeKeepingCentre(w, box.getHeight());
+        printedLabels.push_back({r.withSizeKeepingCentre(r.getWidth(), h * 0.78f), t});
+    };
+    auto label = [&](float x, float y, const String &t, float size = 10.5f) {
+        drawLegend(g, t, C(x, y, 92.0f, 13.0f), size);
+        note(C(x, y, 92.0f, 13.0f), t, size, false);
+    };
     auto underK = [&](float x, float y, const String &t, float size = 10.5f) { label(x, y + 41.0f, t, size); };   /* under a knob */
     auto underB = [&](float x, float y, const String &t, float size = 9.5f) { label(x, y + 20.0f, t, size); };    /* under a button */
     auto small = [&](float x, float y, const String &t, float size = 8.5f, Justification j = Justification::centred) {
-        if (j == Justification::centredLeft)
+        if (j == Justification::centredLeft) {
             drawLegend(g, t, Rectangle<float>(x, y - 6.0f, 80.0f, 12.0f), size, j);
-        else
+            note(Rectangle<float>(x, y - 6.0f, 80.0f, 12.0f), t, size, true);
+        } else {
             drawLegend(g, t, C(x, y, 80.0f, 12.0f), size, j);
+            note(C(x, y, 80.0f, 12.0f), t, size, false);
+        }
     };
     /* the OB-6's pinstripes: thin lines across, here cyan; a title sits on its line, the line broken round it */
+    printedLines.clear();
     auto hline = [&](float x0, float x1, float y, float a = 0.85f) {
         g.setColour(cy.withAlpha(a));
         g.fillRect(Rectangle<float>(x0, y - 0.6f, x1 - x0, 1.2f));
+        printedLines.push_back(Rectangle<float>(x0, y - 0.6f, x1 - x0, 1.2f));
     };
     auto title = [&](float x0, float x1, float y, const String &t, float size = 13.0f) {
         auto f = font(Face::title, size).withExtraKerningFactor(0.08f);
@@ -1484,13 +1499,13 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     auto vline = [&](float x, float y0, float y1) {
         g.setColour(cy.withAlpha(0.55f));
         g.fillRect(Rectangle<float>(x - 0.6f, y0, 1.2f, y1 - y0));
+        printedLines.push_back(Rectangle<float>(x - 0.6f, y0, 1.2f, y1 - y0));
     };
     /* the stripes between the rows (the OB-6's long lines), and the blocks' borders */
     for (float y : {442.0f, 448.0f})
         hline(52.0f, (float)W - 52.0f, y, 0.75f);
     for (float y : {594.0f, 600.0f})
         hline(52.0f, (float)W - 52.0f, y, 0.6f);
-    hline(52.0f, 616.0f, 184.0f, 0.5f);
     vline(620.0f, 14.0f, 438.0f);
     hline(626.0f, (float)W - 52.0f, 148.0f, 0.75f);
     hline(626.0f, (float)W - 52.0f, 154.0f, 0.75f);
@@ -1526,11 +1541,11 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     underB(LF[0], MB3, "AMP"); underB(LF[1], MB3, "FILTR FREQ"); underB(LF[2], MB3, "FILTR MODE");
 
     /* CLOCK, ARPEGGIATOR, SEQUENCER, EFFECTS */
-    title(626.0f, 984.0f, 24.0f, "CLOCK", 12.0f);
-    title(990.0f, 1252.0f, 24.0f, "ARPEGGIATOR", 12.0f);
+    title(626.0f, 990.0f, 24.0f, "CLOCK", 12.0f);
+    title(996.0f, 1252.0f, 24.0f, "ARPEGGIATOR", 12.0f);
     title(1258.0f, 1366.0f, 24.0f, "SEQUENCER", 12.0f);
     title(1372.0f, (float)W - 52.0f, 24.0f, "EFFECTS", 12.0f);
-    for (float x : {987.0f, 1255.0f, 1369.0f})
+    for (float x : {993.0f, 1255.0f, 1369.0f})
         vline(x, 38.0f, 144.0f);
     underB(CLX[0], TOPK, "TAP TEMPO");
     underK(CLX[1], TOPK, "BPM");
@@ -1538,12 +1553,12 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     {
         static const char *const DV[NDIVIDE] = {"HALF", "QTR", "8TH", "8TH D", "8TH S", "8TH T", "16TH", "16TH S", "16TH T", "32ND"};
         for (int i = 0; i < 5; i++) {
-            small(912.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i], 7.5f, Justification::centredLeft);
-            small(956.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i + 5], 7.5f, Justification::centredLeft);
+            small(916.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i], 7.5f, Justification::centredLeft);
+            small(960.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i + 5], 7.5f, Justification::centredLeft);
         }
         static const char *const AM[NARPMODE] = {"UP", "DOWN", "UP/DOWN", "RANDOM", "ASSIGN"};
         for (int i = 0; i < NARPMODE; i++)
-            small(1204.0f, TOPK - 30.0f + 13.0f * (float)i, AM[i], 7.5f, Justification::centredLeft);
+            small(1208.0f, TOPK - 30.0f + 13.0f * (float)i, AM[i], 7.5f, Justification::centredLeft);
     }
     underB(ARX[0], TOPK, "ON/OFF");
     underK(ARX[1], TOPK, "OCTAVES");
@@ -1564,9 +1579,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     title(626.0f, 1044.0f, 176.0f, "OSCILLATORS", 13.0f);
     title(1050.0f, 1222.0f, 176.0f, "MIXER", 13.0f);
     title(1228.0f, 1434.0f, 176.0f, "FILTER", 13.0f);
-    title(1440.0f, 1830.0f, 176.0f, "ENVELOPES", 13.0f);
-    title(1836.0f, (float)W - 52.0f, 176.0f, "OUTPUT", 13.0f);
-    for (float x : {1047.0f, 1225.0f, 1437.0f, 1833.0f})
+    title(1440.0f, 1826.0f, 176.0f, "ENVELOPES", 13.0f);
+    title(1832.0f, (float)W - 52.0f, 176.0f, "OUTPUT", 13.0f);
+    for (float x : {1047.0f, 1225.0f, 1434.0f, 1829.0f})
         vline(x, 166.0f, 438.0f);
     small(712.0f, 199.0f, "VCO 1", 9.5f);
     small(920.0f, 199.0f, "VCO 2", 9.5f);
@@ -1611,9 +1626,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         underB(EV[5], LO1, "VELOCITY");
         underB(EV[5], LO2, "VELOCITY");
     }
-    underK(OUTX[0], LO1, "PAN SPREAD", 9.5f);
+    underK(OUTX[0], LO1, "PAN SPREAD", 9.0f);
     underK(OUTX[1], LO1, "PRGM VOL", 9.5f);
-    underK(OUTX[0], LO2, "MASTER VOLUME", 9.5f);
+    underK(OUTX[0] + 4.0f, LO2, "MASTER VOL", 9.5f);
     underB(OUTX[1], LO2, "VOICES");
     small(OUTX[1] - 10.0f, LO2 - 30.0f, "6", 8.0f);
     small(OUTX[1] + 10.0f, LO2 - 30.0f, "12", 8.0f);
@@ -1777,6 +1792,71 @@ void ObmEditor::resized()
 }
 
 /* the section zoom's sections: each frame and its name, as the panel's picture draws them */
+juce::StringArray ObmPanel::layoutProblems()
+{
+    juce::StringArray out;
+    {   /* (the background drawn once: its lines recorded) */
+        juce::Image im(juce::Image::RGB, 8, 8, true);
+        juce::Graphics g(im);
+        g.addTransform(juce::AffineTransform::scale(8.0f / (float)W));
+        paintBackgroundRaw(g, 1.0f);
+    }
+    struct Part { juce::String what; juce::Point<float> c; float r; juce::Rectangle<float> box; };
+    std::vector<Part> parts;
+    for (auto *c : getChildren()) {
+        if (!c->isVisible())
+            continue;
+        auto b = c->getBounds().toFloat();
+        juce::String nm = juce::String(typeid(*c).name()).fromLastOccurrenceOf("N", false, false) + " at " + juce::String((int)b.getCentreX()) + "," + juce::String((int)b.getCentreY());
+        if (auto *k = dynamic_cast<Knob *>(c))
+            parts.push_back({nm, b.getCentre(), (k->scaled() ? 0.45f : 0.36f) * b.getWidth(), {}});
+        else if (auto *bt = dynamic_cast<Btn *>(c))
+            parts.push_back({nm, {}, 0.0f, (bt->cap() + b.getPosition()).expanded(2.0f)});
+        else if (auto *l = dynamic_cast<Leds *>(c)) {
+            for (auto &q : l->points())                  /* (each LED: its body, not the glow's room) */
+                parts.push_back({nm, {}, 0.0f, juce::Rectangle<float>(9.0f, 7.0f).withCentre(q)});
+        }
+        else if (dynamic_cast<szoom::Tab *>(c) == nullptr)   /* (a section's name: a click area over its title) */
+            parts.push_back({nm, {}, 0.0f, b});
+    }
+    auto hits = [](const Part &p, juce::Rectangle<float> r) {
+        if (p.r > 0.0f) {
+            float x = juce::jlimit(r.getX(), r.getRight(), p.c.x), y = juce::jlimit(r.getY(), r.getBottom(), p.c.y);
+            return p.c.getDistanceFrom({x, y}) < p.r;
+        }
+        return p.box.intersects(r);
+    };
+    for (auto &l : printedLines)
+        for (auto &p : parts)
+            if (hits(p, l))
+                out.add("line " + l.toString() + " crosses " + p.what);
+    for (size_t i = 0; i < printedLabels.size(); i++) {
+        auto &a = printedLabels[i];
+        for (auto &l : printedLines)
+            if (a.first.intersects(l))
+                out.add("legend '" + a.second + "' on a line " + l.toString());
+        for (size_t j = i + 1; j < printedLabels.size(); j++)
+            if (a.first.reduced(1.0f).intersects(printedLabels[j].first.reduced(1.0f)))
+                out.add("legend '" + a.second + "' touches '" + printedLabels[j].second + "'");
+        for (auto &p : parts) {
+            Part q = p;
+            if (q.r > 0.0f)
+                q.r = q.r / 0.45f * 0.36f;   /* (a legend may sit by the scale's ticks, not on the knob) */
+            if (hits(q, a.first.reduced(1.0f)))
+                out.add("legend '" + a.second + "' on " + p.what);
+        }
+    }
+    for (size_t i = 0; i < parts.size(); i++)
+        for (size_t j = i + 1; j < parts.size(); j++) {
+            auto &a = parts[i], &b = parts[j];
+            bool o = a.r > 0.0f && b.r > 0.0f ? a.c.getDistanceFrom(b.c) < a.r + b.r - 2.0f
+                   : a.r > 0.0f ? hits(a, b.box) : b.r > 0.0f ? hits(b, a.box) : a.box.intersects(b.box);
+            if (o)
+                out.add(a.what + " overlaps " + b.what);
+        }
+    return out;
+}
+
 std::vector<szoom::Section> ObmPanel::zoomSections()
 {
     std::vector<szoom::Section> v;
@@ -1786,13 +1866,13 @@ std::vector<szoom::Section> ObmPanel::zoomSections()
         return juce::Rectangle<float>(cx - tw * 0.5f - 4.0f, y - 9.0f, tw + 22.0f, 18.0f);
     };
     v.push_back({{52, 14, 566, 428}, tab(52, 616, 24, "MODULATION", 14.0f)});
-    v.push_back({{626, 14, 358, 132}, tab(626, 984, 24, "CLOCK", 12.0f)});
-    v.push_back({{990, 14, 262, 132}, tab(990, 1252, 24, "ARPEGGIATOR", 12.0f)});
+    v.push_back({{626, 14, 364, 132}, tab(626, 990, 24, "CLOCK", 12.0f)});
+    v.push_back({{996, 14, 256, 132}, tab(996, 1252, 24, "ARPEGGIATOR", 12.0f)});
     v.push_back({{1372, 14, 596, 132}, tab(1372, 1968, 24, "EFFECTS", 12.0f)});
     v.push_back({{626, 164, 418, 276}, tab(626, 1044, 176, "OSCILLATORS", 13.0f)});
     v.push_back({{1050, 164, 172, 276}, tab(1050, 1222, 176, "MIXER", 13.0f)});
     v.push_back({{1228, 164, 206, 276}, tab(1228, 1434, 176, "FILTER", 13.0f)});
-    v.push_back({{1440, 164, 390, 276}, tab(1440, 1830, 176, "ENVELOPES", 13.0f)});
-    v.push_back({{1836, 164, 132, 276}, tab(1836, 1968, 176, "OUTPUT", 13.0f)});
+    v.push_back({{1440, 164, 386, 276}, tab(1440, 1826, 176, "ENVELOPES", 13.0f)});
+    v.push_back({{1832, 164, 136, 276}, tab(1832, 1968, 176, "OUTPUT", 13.0f)});
     return v;
 }

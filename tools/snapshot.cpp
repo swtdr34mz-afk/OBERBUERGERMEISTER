@@ -83,6 +83,14 @@ int main(int argc, char **argv)
         if (changed)
             return 1;
     }
+    if (std::getenv("CHECK"))                  /* CHECK=1: the layout's own check (lines through controls, overlaps) */
+        for (auto *ch : ed->getChildren())
+            if (auto *panel = dynamic_cast<ObmPanel *>(ch)) {
+            auto pr = panel->layoutProblems();
+            for (auto &l : pr)
+                std::printf("LAYOUT: %s\n", l.toRawUTF8());
+            std::printf("layout check: %d problems\n", pr.size());
+        }
     if (std::getenv("MANUAL"))                 /* MANUAL=1: the offline manual open over the panel */
         for (auto *c : ed->getChildren())
             if (dynamic_cast<swtd::HelpButton *>(c) != nullptr) { swtd::ManualView::show(*c, kManual, "OBERBÜRGERMEISTER"); break; }

@@ -23,6 +23,11 @@ public:
     ObmProcessor &proc;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
+    /* the layout's own check: every printed line against every control (a knob with its scale, a button's cap, an
+       LED, a display), and the controls against each other; empty: clean (tools/snapshot.cpp prints it) */
+    juce::StringArray layoutProblems();
+    std::vector<juce::Rectangle<float>> printedLines;   /* (the lines paintBackgroundRaw drew, for the check) */
+    std::vector<std::pair<juce::Rectangle<float>, juce::String>> printedLabels;   /* (and its legends' ink) */
     static inline bool firstOrder = false;   /* (the MPC skin's renderer: the bands as written, it cuts its pages from them) */
 
     /* what the display shows */

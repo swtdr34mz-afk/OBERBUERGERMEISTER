@@ -5,6 +5,7 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- New factory sound: EK Brassy Things
 
 ## 1.0.3
 - UNISON: playing fast with overlapping keys no longer strikes extra notes when a key is let go

@@ -33,6 +33,24 @@ Program make(const Def &d)
 std::vector<Def> signatureDefs()
 {
     return {
+        /* POLY (brass): a user's sound, taken in as it was saved */
+        {"EK Brassy Things",
+         {{P_O1_FREQ, 0}, {P_O1_SHAPE, 0}, {P_O1_PW, 64}, {P_SYNC, 0}, {P_O2_FREQ, 0}, {P_O2_DETUNE, 14},
+          {P_O2_SHAPE, 58}, {P_O2_PW, 104}, {P_O2_LOFREQ, 0}, {P_O2_KEY, 1}, {P_O1_LEVEL, 102}, {P_O2_LEVEL, 90},
+          {P_SUB, 0}, {P_NOISE, 0}, {P_CUTOFF, 345}, {P_RESO, 0}, {P_FMODE, 0}, {P_BP, 0}, {P_TRACK, 0},
+          {P_FE_ATT, 19}, {P_FE_DEC, 117}, {P_FE_SUS, 100}, {P_FE_REL, 62}, {P_FE_AMT, 70}, {P_FE_VEL, 0},
+          {P_AE_ATT, 0}, {P_AE_DEC, 127}, {P_AE_SUS, 87}, {P_AE_REL, 74}, {P_AE_AMT, 79}, {P_AE_VEL, 0},
+          {P_LFO_FREQ, 33}, {P_LFO_AMT, 6}, {P_LFO_SHAPE, 0}, {P_LFO_SYNC, 0}, {P_LFO_VCO1, 0}, {P_LFO_VCO2, 1},
+          {P_LFO_PW1, 0}, {P_LFO_PW2, 1}, {P_LFO_AMP, 0}, {P_LFO_FFREQ, 0}, {P_LFO_FMODE, 0}, {P_XM_FENV, -3},
+          {P_XM_VCO2, 30}, {P_XM_VCO1, 1}, {P_XM_SHAPE1, 1}, {P_XM_PW1, 0}, {P_XM_FFREQ, 0}, {P_XM_FMODE, 0},
+          {P_XM_NORMBP, 0}, {P_FX_ON, 1}, {P_FXA_TYPE, 3}, {P_FXA_MIX, 96}, {P_FXA_P1, 54}, {P_FXA_P2, 53},
+          {P_FXA_SYNC, 0}, {P_FXB_TYPE, 12}, {P_FXB_MIX, 21}, {P_FXB_P1, 30}, {P_FXB_P2, 30}, {P_FXB_SYNC, 0},
+          {P_DIST, 0}, {P_VINTAGE, 0}, {P_VINTAGE_MODE, 1}, {P_GLIDE, 0}, {P_GLIDE_RATE, 40}, {P_GLIDE_MODE, 0},
+          {P_UNISON, 0}, {P_UNI_VOICES, 6}, {P_UNI_KEYMODE, 0}, {P_UNI_RETRIG, 1}, {P_BPM, 120}, {P_DIVIDE, 6},
+          {P_ARP_ON, 0}, {P_ARP_MODE, 0}, {P_ARP_OCT, 1}, {P_ARP_RELATCH, 0}, {P_SEQ_PLAY, 0}, {P_PGM_VOL, 100},
+          {P_SPREAD, 0}, {P_PB_RANGE, 2}, {P_AT_AMT, 0}, {P_AT_VCO1, 0}, {P_AT_VCO2, 0}, {P_AT_LFO, 0},
+          {P_AT_AMP, 0}, {P_AT_FFREQ, 1}, {P_AT_FMODE, 0}, {P_SPLIT_1, 1}, {P_SPLIT_2, 0}, {P_SPLIT_POINT, 48},
+          {P_VCM, 60}, {P_FINISH, 1}}},
         /* POLY: the 80s OB brass. Two saws a good way apart (VCO 2 13 cents up) and loose: DETUNE high so every
          * voice drifts on its own, VINTAGE on, VCM high - six or twelve voice cards that each sound a little
          * different, panned wide like the old Eight Voice's modules; the sub for the chest. The SEM filter low and a

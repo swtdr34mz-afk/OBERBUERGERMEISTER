@@ -63,7 +63,14 @@ public:
     bool bipolarNow() const { return shownKind == KnobKind::bipolar; }
     void paint(juce::Graphics &g) override
     {
-        /* the OB-6's mark: a small white dot near the top's rim (the body itself is in the panel's picture) */
+        /* the knob turns as a whole: its flutes (rendered at eight steps within one flute), the wear on its top and its
+           mark turn with its value; the lamp's light on it stays where the lamp is */
+        const float pos = juce::jlimit(0.0f, 1.0f, shownPos), ang = -2.36f + pos * 4.72f;
+        const int seed = 1 + getX() * 7 + getY() * 131;
+        const float per = juce::MathConstants<float>::twoPi / (float)rvart::KNOB_FLUTES;
+        float ph = std::fmod(ang + 10.0f * per, per) / per;
+        rvart::knobBody(g, cap(), seed, rvart::BLACK, juce::jlimit(0, rvart::KNOB_PHASES - 1, (int)(ph * (float)rvart::KNOB_PHASES)));
+        rvart::knobTopWear(g, cap(), seed, ang);
         rvart::knobDot(g, cap(), juce::jlimit(0.0f, 1.0f, shownPos), 2.36f / juce::MathConstants<float>::pi, rvart::BLACK,
                        1 + getX() * 7 + getY() * 131);
     }
@@ -1695,7 +1702,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         auto o = c->getBounds().toFloat().getTopLeft();
         if (auto *kn = dynamic_cast<Knob *>(c)) {
             /* (the OB-6 prints no scale round its knobs) */
-            rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK);
+            juce::ignoreUnused(kn);   /* (the knob draws its body itself: it turns) */
         } else if (auto *b = dynamic_cast<Btn *>(c)) {
             if (!b->key)
                 rvart::buttonBody(g, b->cap() + o, 1, false, seed++);

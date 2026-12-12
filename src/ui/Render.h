@@ -34,7 +34,10 @@ constexpr int NSCENES = 5;
 
 /* a knob (ribbed skirt, rounded edge, dished top; seen a little from in front, lit by the lamp), its shadow traced on
  * the panel: r its square (the knob 84 % of it); the pointer: the printed line (pos 0..1 over +-sweep pi) */
-void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone);
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase = -1);   /* (phase 0..7: its flutes turned so far; its wear then drawn by the knob, turning) */
+/* the knob's own wear on its top (the thumb's shine, smudges, a scuff, dust), drawn turned by ang (the knob draws it) */
+void knobTopWear(juce::Graphics &g, juce::Rectangle<float> r, int seed, float ang);
+constexpr int KNOB_FLUTES = 34, KNOB_PHASES = 8;
 void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone, int seed = 0);
 void knobDot(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone, int seed = 0);   /* (the OB-6 mark) */
 /* a square button: its plastic cap (style 0 light, 1 dark, 2 the Rev2's frosted blue-grey), pressed or not, its use;

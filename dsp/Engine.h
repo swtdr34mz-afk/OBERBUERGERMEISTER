@@ -186,6 +186,8 @@ private:
     float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, dcK = 0.999f;
     float warmL = 0, warmR = 0, warmK = 0.01f;   /* the output stage's low warmth */
     float hfL = 0, hfR = 0, hfE = 0, hfK = 0.5f; /* the output's guard against shrill highs */
+    float hfLP[2][3] = {};
+    int idleN = 0;                               /* (samples of silence with no voice: past a second the output stage rests) */                       /* (its lows: three one-poles at 6 kHz, so only the real highs are left) */
     int uniN = 1;
     Overdrive od;
     obfin::Finish finish;                        /* FINISH: the console at the end (EQ, an exciter that listens) */

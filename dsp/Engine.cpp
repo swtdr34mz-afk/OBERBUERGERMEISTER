@@ -133,7 +133,8 @@ void Engine::prepare(double sampleRate)
     finish.prepare(sr);
     dcK = 1.0f - 2.0f * PI * 8.0f / sr;
     warmK = 1.0f - std::exp(-2.0f * PI * 120.0f / sr);
-    hfK = 1.0f - std::exp(-2.0f * PI * 5000.0f / sr);
+    hfK = 1.0f - std::exp(-2.0f * PI * 6000.0f / sr);
+    std::memset(hfLP, 0, sizeof hfLP);
     hfL = hfR = hfE = 0.0f;
     warmL = warmR = 0.0f;
     dcL = dcR = dcxL = dcxR = 0.0f;
@@ -1278,6 +1279,7 @@ void Engine::chunk()
     std::memset(outL, 0, sizeof outL);
     std::memset(outR, 0, sizeof outR);
     float trackLo = 1e9f;
+    bool anyVoice = false;
     for (int i = 0; i < MAXV; i++) {
         Voice &v = V[i];
         if (v.key < 0 && v.e[1].st == ES_IDLE && !v.pend) {
@@ -1291,8 +1293,18 @@ void Engine::chunk()
             continue;
         }
         voiceChunk(v, outL, outR);
+        anyVoice = true;
         if (v.gate)
             trackLo = minf(trackLo, (float)v.note);
+    }
+    /* nothing playing and the tails (effects, reverb) died away three seconds ago: the output stage rests - no work while
+       nothing sounds (a key wakes it at once) */
+    if (anyVoice)
+        idleN = 0;
+    else if (idleN > 3 * (int)sr) {         /* (three seconds: a long delay's next echo is still heard) */
+        meterLvl *= 0.985f;
+        lastOut = 0.0f;
+        return;
     }
     /* the DC let go (8 Hz) */
     for (int i = 0; i < CH; i++) {
@@ -1339,22 +1351,32 @@ void Engine::chunk()
             std::memset(outL, 0, sizeof outL);
             std::memset(outR, 0, sizeof outR);
             hfL = hfR = hfE = 0.0f;
+            std::memset(hfLP, 0, sizeof hfLP);
             break;
         }
-        hfL += (outL[i] - hfL) * hfK;            /* (the lows: a one-pole at 5 kHz; the highs what is left) */
-        hfR += (outR[i] - hfR) * hfK;
-        float hl = outL[i] - hfL, hr = outR[i] - hfR, a = maxf(std::fabs(hl), std::fabs(hr));
+        /* (the lows: three one-poles at 6 kHz - 18 dB an octave; the highs what is left. A one-pole alone left the
+            mids in "the highs" and dulled every loud chord: the guard now hears only what is really shrill) */
+        float lo2[2] = {outL[i], outR[i]};
+        for (int c = 0; c < 2; c++)
+            for (int st = 0; st < 3; st++) {
+                hfLP[c][st] += (lo2[c] - hfLP[c][st]) * hfK;
+                lo2[c] = hfLP[c][st];
+            }
+        float hl = outL[i] - lo2[0], hr = outR[i] - lo2[1], a = maxf(std::fabs(hl), std::fabs(hr));
         hfE = a > hfE ? hfE + (a - hfE) * 0.02f : hfE * 0.9995f;
-        float cut = clampf((hfE - 0.22f) * 2.5f, 0.0f, 0.85f);   /* (only when the highs alone are loud) */
+        float cut = clampf((hfE - 0.25f) * 2.5f, 0.0f, 0.85f);   /* (only when the highs alone are loud) */
         outL[i] = 0.708f * softT((outL[i] - cut * hl) * (1.0f / 0.708f));
         outR[i] = 0.708f * softT((outR[i] - cut * hr) * (1.0f / 0.708f));
     }
-    hfL = flushDn(hfL);
-    hfR = flushDn(hfR);
+    for (auto &c : hfLP)
+        for (float &v : c)
+            v = flushDn(v);
     float pk = 0.0f;
     for (int i = 0; i < CH; i++)
         pk = maxf(pk, maxf(std::fabs(outL[i]), std::fabs(outR[i])));
     meterLvl = maxf(pk, meterLvl * 0.985f);
+    if (!anyVoice)
+        idleN = pk < 1e-5f ? idleN + CH : 0;
     lastOut = 0.5f * (outL[CH - 1] + outR[CH - 1]);
 }
 

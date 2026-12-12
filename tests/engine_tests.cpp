@@ -179,6 +179,28 @@ int main()
         CHECK(s.peak < 2e-3f, "preset change with keys held (%s): a note hangs (%f)", FACTORY[i].name, s.peak);
     }
 
+    /* nothing playing: after the tails the engine rests (no work), and a key wakes it at once */
+    {
+        auto fp = std::make_unique<Engine>();
+        Engine &f = *fp;
+        f.prepare(48000);
+        f.panic();
+        f.setProgram(FACTORY[1]);
+        chord(f, true);
+        run(f, 24000);
+        chord(f, false);
+        run(f, 48000 * 16);
+        auto t0 = std::chrono::steady_clock::now();
+        Stats quiet = run(f, 48000 * 5);
+        double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        CHECK(quiet.peak < 1e-5f, "resting: not silent (%f)", quiet.peak);
+        CHECK(s / 5.0 < 0.004, "resting: still working (%.2f %% of a core)", s / 5.0 * 100.0);
+        chord(f, true);
+        Stats woke = run(f, 4800);
+        CHECK(woke.rms > 0.01f, "resting: a key did not wake it (%f)", woke.rms);
+        chord(f, false);
+    }
+
     /* the loudness envelope: RELEASE at its top, a second after the key the note still sounds */
     {
         e.prepare(48000);

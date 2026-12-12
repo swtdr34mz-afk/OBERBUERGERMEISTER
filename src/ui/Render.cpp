@@ -531,7 +531,7 @@ static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
  * it has been turned (the crests polished where the fingers grip it, grime in the valleys), a thumb's shine on its
  * top, now and then a fingerprint or a fine scuff. Rendered with its shadow on the panel: the lamp's soft shadow
  * and the dark seam at its foot, traced. */
-void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase)
 {
     using namespace juce;
     const bool hq = isHQ();
@@ -550,7 +550,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const float S = d * 1.5f;                                  /* (the picture: the knob and its shadow) */
     const int W = (int)std::ceil(S * sc);
     auto &made = get().knobs;
-    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
+    const bool turning = phase >= 0;
+    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)(seed * 16 + phase + 1);
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 31 + (int)tone);
@@ -565,14 +566,16 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
             k.rTop = 0.76f;
             k.rShoulder = 0.88f;
             k.dish = 0.0f;
+            if (turning)                                       /* (its flutes turned with the knob: the phase within one flute) */
+                k.turn += (float)phase / (float)KNOB_PHASES * 6.2831853f / (float)KNOB_FLUTES;
         }
         const float polishA = vr.nextFloat() * 6.283f, polishW = 3.0f + 5.0f * vr.nextFloat();
         V3 alb = albedo(tone, 0.94f + 0.12f * vr.nextFloat());
         if (tone == WHITE) { float y = 0.03f * vr.nextFloat(); alb = { alb.x, alb.y * (1.0f - y * 0.4f), alb.z * (1.0f - y) }; }   /* (some a hair yellowed) */
-        const float thumbX = (vr.nextFloat() - 0.5f) * 0.6f, thumbY = (vr.nextFloat() - 0.5f) * 0.6f, thumb = use * (tone == BLACK ? 0.08f + 0.15f * vr.nextFloat() : 0.3f + 0.6f * vr.nextFloat());
-        const bool printed = vr.nextFloat() < 0.2f;
+        const float thumbX = (vr.nextFloat() - 0.5f) * 0.6f, thumbY = (vr.nextFloat() - 0.5f) * 0.6f, thumb = turning ? 0.0f : use * (tone == BLACK ? 0.08f + 0.15f * vr.nextFloat() : 0.3f + 0.6f * vr.nextFloat());
+        const bool printed = vr.nextFloat() < 0.2f && !turning;
         const float prA = vr.nextFloat() * 6.283f, prS = 0.6f + 0.4f * vr.nextFloat();
-        const int nScuff = vr.nextFloat() < 0.35f ? 1 + vr.nextInt(2) : 0;
+        const int nScuff = vr.nextFloat() < 0.35f && !turning ? 1 + vr.nextInt(2) : 0;
         float scuff[3][4];
         for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) scuff[i][j] = vr.nextFloat();
         const int sd = seed;
@@ -736,7 +739,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     {
         auto tc = c.translated(0.0f, -H * VIEW_TAN);
         float rt = R * (tone == BLACK ? 0.80f : 0.72f);
-        int n = rnd.nextInt(3);
+        int n = turning ? 0 : rnd.nextInt(3);
         for (int i = 0; i < n; i++) {
             float rr = rt * std::sqrt(rnd.nextFloat()) * 0.92f, aa = rnd.nextFloat() * 6.283f;
             auto p = tc.getPointOnCircumference(rr, aa);
@@ -809,6 +812,45 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
 }
 
 /* the OB-6's mark: a small white dot printed near the top's rim (where the line would end), its own knob's jitter */
+
+/* the wear on a knob's top that turns with it: a thumb's dull shine off the middle, a smudge, now and then a fine
+   scuff, two or three specks of dust. Drawn round the top's centre, turned by ang; the lamp's light stays put (it is
+   in the rendered body under it) */
+void knobTopWear(juce::Graphics &g, juce::Rectangle<float> r, int seed, float ang)
+{
+    using namespace juce;
+    const float d = jmin(r.getWidth(), r.getHeight()), R = knobR(d), H = R * KNOB_TALL, rt = R * 0.74f;
+    float jdx, jdy, jsz, jrot;
+    knobJitter(seed, d, jdx, jdy, jsz, jrot);
+    const Point<float> c = r.getCentre().translated(jdx, jdy - H * VIEW_TAN);
+    Random w(seed * 613 + 29);
+    Graphics::ScopedSaveState ss(g);
+    Path top;
+    top.addEllipse(Rectangle<float>(rt * 2.0f * jsz, rt * 2.0f * jsz).withCentre(c));
+    g.reduceClipRegion(top);
+    g.addTransform(AffineTransform::rotation(ang + jrot, c.x, c.y));
+    const float tx = (w.nextFloat() - 0.5f) * rt * 0.6f, ty = (w.nextFloat() - 0.5f) * rt * 0.6f, tr = rt * (0.35f + 0.2f * w.nextFloat());
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f + 0.05f * w.nextFloat()), c.x + tx, c.y + ty, Colours::white.withAlpha(0.0f), c.x + tx + tr, c.y + ty, true));
+    g.fillEllipse(Rectangle<float>(tr * 2.0f, tr * 1.6f).withCentre({c.x + tx, c.y + ty}));
+    if (w.nextFloat() < 0.4f) {                       /* a smudge */
+        const float sx = (w.nextFloat() - 0.5f) * rt, sy = (w.nextFloat() - 0.5f) * rt, sr = rt * 0.3f;
+        g.setGradientFill(ColourGradient(Colour(0xffa8a49a).withAlpha(0.06f), c.x + sx, c.y + sy, Colour(0xffa8a49a).withAlpha(0.0f), c.x + sx + sr, c.y + sy, true));
+        g.fillEllipse(Rectangle<float>(sr * 2.0f, sr * 1.4f).withCentre({c.x + sx, c.y + sy}));
+    }
+    if (w.nextFloat() < 0.35f) {                      /* a fine scuff */
+        const float a = w.nextFloat() * 3.14f, l = rt * (0.2f + 0.3f * w.nextFloat());
+        const Point<float> p0(c.x + (w.nextFloat() - 0.5f) * rt, c.y + (w.nextFloat() - 0.5f) * rt);
+        g.setColour(Colours::white.withAlpha(0.10f));
+        g.drawLine(Line<float>(p0, p0 + Point<float>(std::cos(a), std::sin(a)) * l), jmax(0.5f, d * 0.006f));
+    }
+    for (int i = 0, n = w.nextInt(4); i < n; i++) {   /* dust */
+        auto p = c.getPointOnCircumference(rt * 0.9f * std::sqrt(w.nextFloat()), w.nextFloat() * 6.283f);
+        const float s = d * (0.006f + 0.01f * w.nextFloat());
+        g.setColour(Colour(0xffcfcac0).withAlpha(0.15f + 0.3f * w.nextFloat()));
+        g.fillEllipse(Rectangle<float>(s, s * (0.6f + 0.6f * w.nextFloat())).withCentre(p));
+    }
+}
+
 void knobDot(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone, int seed)
 {
     using namespace juce;

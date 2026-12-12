@@ -104,6 +104,32 @@ int main()
         }
     }
 
+    /* UNISON, played fast and overlapping: one strike per key pressed, none when a key is let go
+       (it used to strike again on each key let go: fast lines got extra notes trailing behind) */
+    {
+        e.prepare(48000.0);
+        e.panic();
+        Program pu = FACTORY[3];
+        pu.p[P_UNISON] = 1;
+        pu.p[P_UNI_RETRIG] = 1;
+        e.setProgram(pu);
+        e.setVoices(12);
+        const long s0 = e.voiceStarts(0);
+        auto step = [&](int frames) { run(e, frames, 48); };
+        const int line[6] = {48, 50, 52, 53, 55, 57};
+        for (int i = 0; i < 6; i++) {
+            e.noteOn(line[i], 0.8f);
+            step(2400);                          /* 50 ms */
+            if (i > 0)
+                e.noteOff(line[i - 1]);          /* (legato: the last key let go after the next one) */
+            step(2400);
+        }
+        e.noteOff(line[5]);
+        step(24000);
+        const long strikes = e.voiceStarts(0) - s0;
+        CHECK(strikes <= 6, "unison played fast: %ld strikes for 6 keys", strikes);
+    }
+
     /* the factory: the INIT PATCH and three SIGNATURE sounds */
     CHECK(NFACTORY == 4, "factory: %d programs, want 4", NFACTORY);
     CHECK(std::strcmp(FACTORY[0].name, "Init Patch") == 0, "the first program is not the Init Patch");

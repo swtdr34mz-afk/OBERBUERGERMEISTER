@@ -45,6 +45,9 @@ class Engine
 public:
     float limiterGain() const { return limG; }
     float voiceAmp(int i) const { return V[i].e[1].v; }   /* (for the tests) */
+    float voicePitch(int i) const { return V[i].p1; }
+    long voiceStarts(int i) const { return V[i].starts; }
+    int voiceKey(int i) const { return V[i].key; }
     Engine();
     void prepare(double sampleRate);
     void setProgram(const Program &p);
@@ -112,6 +115,7 @@ private:
 
     struct Voice {
         int note = -1, key = -1;                 /* key: the id of what plays it (a key, the arp, the sequencer) */
+        long starts = 0;                         /* (how often it was struck: for the tests) */
         int ch = 0;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
         float mbend = 0.0f, mpress = 0.0f, mslide = 0.0f;
         bool gate = false, sus = false, used = false;
@@ -203,7 +207,8 @@ private:
     void stopNote(int key);
     void startVoice(Voice &v, int key, int note, float vel, float det, bool retrig);
     int findVoice(int note);
-    void unisonUpdate(bool newKey);
+    void unisonUpdate(bool newKey, bool keyUp = false);
+    int uniNote = -1;                            /* (the note the unison stack plays) */
     void releaseVoice(Voice &v);
     void chunk();
     void clockChunk();

@@ -295,7 +295,7 @@ void Engine::key(int note, float vel, bool down)
             return;
         }
         if (P[P_UNISON]) {
-            unisonUpdate(false);
+            unisonUpdate(false, true);
             stopNote(note);                     /* (a voice the key started before the program switched unison on) */
         } else {
             stopNote(note);
@@ -426,6 +426,7 @@ void Engine::startVoice(Voice &v, int k, int note, float vel, float det, bool re
     v.fade = 1.0f;
     v.pend = false;
     v.rnd = rndF(v.seed);
+    v.starts++;
     /* glide */
     int gm = P[P_GLIDE_MODE];
     bool legatoOnly = gm == GM_RATE_A || gm == GM_TIME_A;
@@ -463,11 +464,12 @@ void Engine::releaseVoice(Voice &v)
     v.sus = false;
 }
 
-void Engine::unisonUpdate(bool newKey)
+void Engine::unisonUpdate(bool newKey, bool keyUp)
 {
     if (nKeys == 0) {
         stopNote(K_UNI);
         anyHeld = false;
+        uniNote = -1;
         return;
     }
     /* the note with priority */
@@ -480,7 +482,12 @@ void Engine::unisonUpdate(bool newKey)
     }
     int note = keys[pick];
     float vel = keyVel[pick];
-    bool retrig = newKey || P[P_UNI_RETRIG];
+    /* a key let go: if the stack still plays the right note, nothing happens; if it falls back to a held key, it
+       moves there legato. (It used to strike again on every key let go, so fast playing left extra notes behind.) */
+    if (keyUp && note == uniNote)
+        return;
+    bool retrig = !keyUp && (newKey || P[P_UNI_RETRIG]);
+    uniNote = note;
     /* the voices: N stacked, or CHORD MEMORY's notes (doubled when there are voices for it) */
     int offs[MAXV], n = 0, want = std::min<int>(P[P_UNI_VOICES], nVoices);
     float dets[MAXV];

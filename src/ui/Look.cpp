@@ -10,7 +10,7 @@ namespace f5ui
  * statics: those are freed while the host unloads the DLL, under Windows' loader lock (PROPHET 67's lesson) */
 struct Store
 {
-    juce::Typeface::Ptr t[4];
+    juce::Typeface::Ptr t[4], name;     /* (name: the logo's, Krona One) */
     juce::Image tag;
     std::map<int, juce::Image> coat[2];  /* the powder coat's tile, per pixel density: the panel's, the plates' */
 };
@@ -24,6 +24,7 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
+        store->name = juce::Typeface::createSystemTypefaceFor(BinaryData::KronaOneRegular_ttf, BinaryData::KronaOneRegular_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
     return *store;
@@ -842,33 +843,48 @@ void drawTag(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c)
 void drawLogo(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c)
 {
     using namespace juce;
-    /* "OBERBÜRGERMEISTER": the OB in the accent (the chain of office's gold), the rest in the panel's colour; heavy,
-       leaning a little forward */
-    auto f = font(Face::logo, 100.0f);
-    auto glyphs = [&](const String &t) {
-        GlyphArrangement ga;
-        ga.addLineOfText(f, t, 0.0f, 0.0f);
-        Path p;
-        ga.createPath(p);
-        return p;
-    };
-    Path ob = glyphs("OB"), rest = glyphs(String::fromUTF8("ERB\xc3\x9cRGERMEISTER"));
-    const float gap = ob.getBounds().getHeight() * 0.05f;
-    rest.applyTransform(AffineTransform::translation(ob.getBounds().getRight() + gap - rest.getBounds().getX(), 0.0f));
-    Path all = ob;
-    all.addPath(rest);
+    juce::ignoreUnused(c);
+    /* "OBERBÜRGERMEISTER" as an 80s synth's name plate with Blade Runner ambitions: Krona One, wide and heavy, a
+       sunset in it (pale gold at the top, amber, a burnt orange at the foot), its lower half cut by bands that grow
+       towards the foot, the way the decade striped its chrome; a warm glow round it on the black lip */
+    Font f(FontOptions(get().name).withHeight(100.0f));
+    GlyphArrangement ga;
+    ga.addLineOfText(f.withExtraKerningFactor(0.06f), String::fromUTF8("OBERB\xc3\x9cRGERMEISTER"), 0.0f, 0.0f);
+    Path all;
+    ga.createPath(all);
     auto b = all.getBounds();
-    const float shear = -0.12f;
-    float sc = jmin(r.getWidth() / (b.getWidth() + b.getHeight() * 0.12f), r.getHeight() / b.getHeight());
-    float w = b.getWidth() * sc, h = b.getHeight() * sc;
-    auto place = AffineTransform::translation(-b.getX(), -b.getY()).scaled(sc).sheared(shear, 0.0f)
-                     .translated(r.getCentreX() - w * 0.5f + h * 0.06f, r.getCentreY() - h * 0.5f);
-    ob.applyTransform(place);
-    rest.applyTransform(place);
-    g.setColour(c);
-    g.fillPath(rest);
-    g.setColour(col::orange);
-    g.fillPath(ob);
+    const float sc = jmin(r.getWidth() / b.getWidth(), r.getHeight() / b.getHeight());
+    const float w = b.getWidth() * sc, h = b.getHeight() * sc;
+    all.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(sc).translated(r.getRight() - w, r.getCentreY() - h * 0.5f));
+    auto bb = all.getBounds();
+    /* the glow */
+    for (auto [wd, a] : {std::pair{h * 0.42f, 0.035f}, {h * 0.24f, 0.06f}, {h * 0.1f, 0.1f}}) {
+        g.setColour(Colour(0xffff7a2a).withAlpha(a));
+        g.strokePath(all, PathStrokeType(wd, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    /* the bands: none in the upper half, then thicker and closer towards the foot (the letters' own height, not the
+       umlaut's dots) */
+    const float top = bb.getY(), H = bb.getHeight();
+    Path keep;
+    float y = top - 2.0f;
+    const float cuts[4][2] = {{0.58f, 0.035f}, {0.70f, 0.05f}, {0.81f, 0.065f}, {0.91f, 0.08f}};
+    for (auto &cut : cuts) {
+        float y0 = top + H * cut[0], y1 = y0 + H * cut[1];
+        keep.addRectangle(bb.getX() - 4.0f, y, bb.getWidth() + 8.0f, y0 - y);
+        y = y1;
+    }
+    keep.addRectangle(bb.getX() - 4.0f, y, bb.getWidth() + 8.0f, bb.getBottom() + 2.0f - y);
+    Graphics::ScopedSaveState ss(g);
+    g.reduceClipRegion(keep);
+    ColourGradient sun(Colour(0xffffe6a0), 0.0f, top, Colour(0xffd2502a), 0.0f, bb.getBottom(), false);
+    sun.addColour(0.5, Colour(0xffe8a546));
+    g.setGradientFill(sun);
+    g.fillPath(all);
+    /* a thin bright edge at the top of each letter (the plate catching the lamp) */
+    g.setColour(Colour(0xfffff4d6).withAlpha(0.35f));
+    g.fillPath(all, AffineTransform::translation(0.0f, -0.6f));
+    g.setGradientFill(sun);
+    g.fillPath(all);
 }
 
 void drawWaveIcon(juce::Graphics &g, juce::Rectangle<float> r, int shape, float thick)

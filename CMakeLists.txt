@@ -69,6 +69,7 @@ juce_add_binary_data(ObmData SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
+    fonts/KronaOne-Regular.ttf
     res/swtdr34mz-tag.png
     res/knob-take5.png
     res/cutoff-take5.png)

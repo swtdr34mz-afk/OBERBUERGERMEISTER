@@ -12,6 +12,8 @@ two effect slots in series (BBD and digital delays, chorus, flangers, three phas
 spring in slot B) and the distortion; DETUNE and the **VINTAGE** mode (each voice its own); portamento, unison over
 all twelve voices with chord memory, the arpeggiator, a 64-step sequencer, LOW SPLIT, MPE.
 
+![OBERBÜRGERMEISTER](docs/panel.png)
+
 Unofficial and independent: not made, endorsed or supported by Sequential or Oberheim. No factory sounds of theirs
 are included.
 

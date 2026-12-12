@@ -5,3 +5,11 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- OBERBÜRGERMEISTER: the first version - a polysynth in the spirit of the Sequential OB-6, with 6 or 12 voices. [major]
+- Two VCOs with continuous SHAPE (saw to pulse, triangle to saw to pulse) and PULSE WIDTH, sync, VCO 2 as a slow source, the sub octave and noise.
+- The SEM-style 2-pole filter: LP, notch and HP on one knob, BP on a switch, TRACK half or full; it rings but never self-oscillates.
+- X-MOD: the filter envelope and VCO 2 onto VCO 1, SHAPE 1, PW 1, the filter's frequency, mode and BP - FM and growl at audio rate.
+- The LFO with six destinations, two effect slots in series (BBD and digital delay, chorus, two flangers, three phasers, ring mod; hall, room, plate and spring) and the distortion.
+- DETUNE and the VINTAGE mode (each voice its own), portamento, unison over all twelve voices with chord memory, arpeggiator, 64-step sequencer, LOW SPLIT, MPE.
+- Init Patch and three SIGNATURE sounds to learn from; your own programs stay yours.
+- Windows VST3 and CLAP, Mac VST3, AU, CLAP and Standalone with installer, Linux VST3, LV2, CLAP and Standalone; a manual and tooltips built in, the phone remote.

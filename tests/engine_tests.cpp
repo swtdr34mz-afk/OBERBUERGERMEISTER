@@ -131,7 +131,7 @@ int main()
     }
 
     /* the factory: the INIT PATCH and three SIGNATURE sounds */
-    CHECK(NFACTORY == 4, "factory: %d programs, want 4", NFACTORY);
+    CHECK(NFACTORY == 5, "factory: %d programs, want 5", NFACTORY);
     CHECK(std::strcmp(FACTORY[0].name, "Init Patch") == 0, "the first program is not the Init Patch");
     for (double sr : {44100.0, 48000.0, 96000.0})
         for (int i = 0; i < NFACTORY; i++) {

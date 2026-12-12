@@ -51,12 +51,10 @@ enum Param {
     P_UNISON, P_UNI_VOICES, P_UNI_KEYMODE, P_UNI_RETRIG,
     /* CLOCK, ARPEGGIATOR, SEQUENCER */
     P_BPM, P_DIVIDE, P_ARP_ON, P_ARP_MODE, P_ARP_OCT, P_ARP_RELATCH, P_SEQ_PLAY,
-    /* OUTPUT, the wheels, LOW SPLIT */
-    P_PGM_VOL, P_SPREAD, P_PB_RANGE, P_AT_AMT, P_AT_DEST, P_SPLIT_1, P_SPLIT_2, P_SPLIT_POINT,
+    /* OUTPUT, the wheels, AFTERTOUCH (its AMOUNT and six destinations, as the panel's MODULATION has them), LOW SPLIT */
+    P_PGM_VOL, P_SPREAD, P_PB_RANGE, P_AT_AMT, P_AT_VCO1, P_AT_VCO2, P_AT_LFO, P_AT_AMP, P_AT_FFREQ, P_AT_FMODE, P_SPLIT_1, P_SPLIT_2, P_SPLIT_POINT,
     NPARAM
 };
-/* aftertouch's destination (the OB-6's globals): the filter, the LFO's amount, the loudness */
-enum AtDest { AT_FILTER, AT_LFO, AT_AMP, NATDEST };
 
 enum Kind : uint8_t {
     K_NUM,      /* a number as it is */

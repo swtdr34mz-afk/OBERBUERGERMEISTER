@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (OBERBUERGERMEISTER) */
-/* OBERBÜRGERMEISTER's look (F1VE's materials): a charcoal powder-coated steel panel with white legends, the synthesis
- * section on raised near-black plates, tall black knurled knobs with light grey caps and a white line, white scale
- * ticks, small square buttons with a fine grid that glow red from inside as the OB-6's, small round red LEDs, the big
- * FREQUENCY knob in its gold ring, a red seven-segment display, a blue-white OLED, black end caps and the front lip;
- * the gold (the mayor's chain of office) only on the ring and the OB of the name.
+/* OBERBÜRGERMEISTER's look: the OB-6's panel, a shade lighter, its pinstripes cyan; the knobs, buttons, walnut cheeks
+ * and digits rendered as on PROBLEM 6's classic panel (Render.h, P6Parts.h); the gold only on the OB of the name.
+ * These are the shared pieces: fonts, legends, the OLED's colours, the wave icons, the tag and the name.
  * The fonts are embedded (Fira Sans, Anonymous Pro: SIL OFL, fonts/). */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -18,7 +16,7 @@ inline float printScale = 1.0f;
 inline float legendSize(float s) { return printScale > 1.0f ? juce::jmax(s * printScale, juce::jmin(14.5f, s * 1.5f)) : s; }
 namespace col
 {
-const juce::Colour panel{0xff34373d}, plate{0xff18191b}, plateDark{0xff0e0f10}, cyan{0xffff3a1e}, legend{0xfff3f3ef}, dim{0xff9a9c9f},
+const juce::Colour panel{0xff34373d}, plate{0xff18191b}, plateDark{0xff0e0f10}, cyan{0xff2fe3ff}, legend{0xfff3f3ef}, dim{0xff9a9c9f},
     line{0xffd9d9d4}, orange{0xffc9a24a}, red{0xffff2a14}, oledBg{0xff02040a}, oled{0xffaee0ff}, oledDim{0xff4d6f88};
 }
 

@@ -15,7 +15,7 @@
 class ObmPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1960, H = 690;
+    static constexpr int W = 2020, H = 664;
     explicit ObmPanel(ObmProcessor &);
     ~ObmPanel() override;
     void paint(juce::Graphics &) override;
@@ -51,6 +51,7 @@ public:
     void gotoProgram(int index);
 
     int bank = 0;
+    int fxSel = 0;                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
     int shownParam = -1;
     juce::RangedAudioParameter *shownGlobal = nullptr;
     double shownAt = -10.0;

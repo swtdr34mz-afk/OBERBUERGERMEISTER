@@ -953,9 +953,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     /* the wheels and the pressure (MPE: the note's own) */
     const float at = mpe && v.ch >= 2 ? v.mpress : ctl[2];
     const float atAmt = (float)P[P_AT_AMT] / 127.0f;
-    const int atDst = P[P_AT_DEST];
+    const float atA = at * atAmt;                /* (the pressure times AMOUNT, both ways) */
     /* the LFO: INITIAL AMT plus the mod wheel (and the pressure, if it goes there) */
-    float lAmt = clampf((float)P[P_LFO_AMT] / 127.0f + ctl[1] + (atDst == AT_LFO ? at * atAmt : 0.0f), 0.0f, 1.0f);
+    float lAmt = clampf((float)P[P_LFO_AMT] / 127.0f + ctl[1] + (P[P_AT_LFO] ? atA : 0.0f), 0.0f, 1.0f);
     const float lfo = lfo1Out, lfoU = P[P_LFO_SHAPE] == LS_SINE || P[P_LFO_SHAPE] == LS_RANDOM ? 0.5f + 0.5f * lfo : lfo;
     const float lPitch = lfo * lAmt * lAmt * 24.0f;          /* (semitones: vibrato at the start of the knob, wild at its end) */
 
@@ -984,9 +984,10 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         v.p2 = v.t2;
     float bendS = ctl[0] * (float)P[P_PB_RANGE] + (mpe && v.ch >= 2 ? v.mbend * 48.0f : 0.0f);
     float k2 = P[P_O2_KEY] ? v.p2 : 60.0f;
-    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f);
+    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f) +
+               (P[P_AT_VCO1] ? atA * 12.0f : 0.0f);
     float n2 = k2 + (float)P[P_O2_FREQ] + (float)P[P_O2_DETUNE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f) * 0.01f +
-               (P[P_O2_KEY] ? bendS : 0.0f) + (P[P_LFO_VCO2] ? lPitch : 0.0f);
+               (P[P_O2_KEY] ? bendS : 0.0f) + (P[P_LFO_VCO2] ? lPitch : 0.0f) + (P[P_AT_VCO2] ? atA * 12.0f : 0.0f);
     /* the rate everything here runs at: HIGH 4x, ECO 2x (each halved from 88.2 kHz up) */
     int os = quality ? 4 : 2;
     if (sr > 80000.0f)
@@ -1018,8 +1019,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     const float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
     float oct0 = (float)P[P_CUTOFF] * (10.0f / 1023.0f) + trk * (v.p1 - 60.0f) / 12.0f +
                  vm * v.vt[2] * (0.08f + 0.25f * slop) + (P[P_LFO_FFREQ] ? lfo * lAmt * 5.0f : 0.0f) +
-                 (atDst == AT_FILTER ? at * atAmt * 4.0f : 0.0f) + (mpe && v.ch >= 2 ? v.mslide * 5.0f : 0.0f);
-    float mode = (float)P[P_FMODE] / 127.0f + (P[P_LFO_FMODE] ? 0.5f * lfo * lAmt : 0.0f);
+                 (P[P_AT_FFREQ] ? atA * 4.0f : 0.0f) + (mpe && v.ch >= 2 ? v.mslide * 5.0f : 0.0f);
+    float mode = (float)P[P_FMODE] / 127.0f + (P[P_LFO_FMODE] ? 0.5f * lfo * lAmt : 0.0f) + (P[P_AT_FMODE] ? 0.5f * atA : 0.0f);
     float reso = (float)P[P_RESO] / 127.0f;
     /* the amplifier: AMOUNT, VELOCITY, the LFO, the pressure; VINTAGE: each voice a touch louder or softer */
     float ampAmt = (float)P[P_AE_AMT] / 127.0f;
@@ -1027,8 +1028,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         ampAmt *= 0.18f + 0.82f * v.vel;
     if (P[P_LFO_AMP])
         ampAmt *= 1.0f - lAmt * lfoU;
-    if (atDst == AT_AMP)
-        ampAmt *= clampf(1.0f + at * atAmt, 0.0f, 1.6f);
+    if (P[P_AT_AMP])
+        ampAmt *= clampf(1.0f + atA, 0.0f, 1.6f);
     ampAmt *= 1.0f + vm * v.vt[4] * 0.06f;
     float pgm = P[P_PGM_VOL] <= 0 ? 0.0f : VOICE_GAIN * std::pow((float)P[P_PGM_VOL] * 0.01f, 1.3f);
     if ((v.key == K_UNI || (v.key >= K_ARP && P[P_UNISON])) && uniN > 1)

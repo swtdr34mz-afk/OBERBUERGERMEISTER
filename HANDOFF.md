@@ -3,6 +3,12 @@
 **Stand (12.12.2026):** erste Version gebaut (Klon des Sequential OB-6 mit 6/12 Stimmen), PR "First version" offen; nach grünem
 Build (Mac inklusive) merged automerge, auto-release macht v1.0.0 (Notiz trägt [major]).
 
+**GUI (12.12., zweiter Anlauf auf Toms Wunsch):** Anordnung wie das echte OB-6 (Thomann-Fotos): MODULATION links
+(AFTERTOUCH, X-MOD, LFO mit Ziel-Tasten), oben CLOCK/ARP/SEQUENCER/EFFECTS (EFFECT wählt A/B, Ziffern zeigen beide),
+darunter OSCILLATORS/MIXER/FILTER/ENVELOPES/OUTPUT, unten die Leiste. Look von PROBLEM 6 (OG-Skin): `src/ui/Render.*`
+(gerenderte Regler/Tasten, Abnutzung, Lampe) und `src/ui/P6Parts.*` (Walnuss, Tasten-Licht, LEDs, Programmtasten,
+Ziffern) übernommen; Panel etwas heller als das Original, Nadelstreifen cyan, eine Leuchtfarbe cyan, Regler mit Punkt.
+
 **Basis:** Rahmen aus F1VE (Stimmenverwaltung, Arp, Sequencer, Clock, MPE, Phone Remote, Look, OLED). Neu: `dsp/Params.*`
 (OB-6-Parameter), `dsp/Engine.cpp` voiceChunk/chunk (OB-6-VCOs `OWave`/`OOsc` in `Dsp.h`, SEM-SVF, X-MOD, LFO-Ziele,
 Hörschutz −3 dBFS), `dsp/ObFx.h` (Effekt-Slots A/B auf Fx.h), `dsp/Presets.cpp` (Init + 3 SIGNATURE), Panel-Layout in

@@ -5,6 +5,8 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "ui/P6Parts.h"
+#include "ui/Render.h"
 
 using namespace f5ui;
 using namespace f5;
@@ -13,7 +15,7 @@ using Panel = ObmPanel;
 namespace
 {
 constexpr float KD = 70.0f;                      /* a knob's size (with its scale) */
-constexpr float BW = 34.0f, BH = 25.0f;          /* a button's */
+constexpr float BW = 30.0f, BH = 17.0f;          /* a button's cap (the OB-6's small oblong keys) */
 constexpr float LS = 11.0f;                      /* the legends' size */
 constexpr double SHOW_FOR = 1.6;                 /* a touched control's value on the display: seconds */
 
@@ -45,28 +47,24 @@ public:
     Knob(Panel &p, std::function<void(int)> turn)
         : panel(p), onTurn(std::move(turn)), kind(KnobKind::encoder), shownKind(KnobKind::encoder), bodyKind(KnobKind::pot)
     {
+        shownPos = 0.5f;                         /* (an endless encoder: its dot at the top) */
     }
     bool stepped = false;                        /* an encoder bound to a parameter: each detent one step */
 
+    /* the knob's cap (its body is rendered into the panel's picture, PROBLEM 6's way): 68 % of its square */
+    juce::Rectangle<float> cap() const
+    {
+        auto r = getLocalBounds().toFloat();
+        float d = juce::jmin(r.getWidth(), r.getHeight()) * 0.68f;
+        return r.withSizeKeepingCentre(d, d);
+    }
+    bool scaled() const { return kind != KnobKind::encoder && kind != KnobKind::plain; }
+    bool bipolarNow() const { return shownKind == KnobKind::bipolar; }
     void paint(juce::Graphics &g) override
     {
-        /* the body drawn once at the screen's density and kept; only the line drawn each time */
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        auto r = getLocalBounds().toFloat();
-        if (body.isNull() || sc != bodyScale || bodyKind != shownKind) {
-            bodyScale = sc;
-            bodyKind = shownKind;
-            body = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), juce::jmax(1, (int)std::ceil(r.getHeight() * sc)), true);
-            juce::Graphics bg(body);
-            bg.addTransform(juce::AffineTransform::scale(sc));
-            drawKnob(bg, r, shownKind, true);
-            drawKnobWear(bg, r, shownKind, getX() * 31 + getY() * 17);
-            if (auto *pa = getParentComponent())
-                drawKnobLight(bg, r, shownKind, (float)getBounds().getCentreX() / (float)juce::jmax(1, pa->getWidth()),
-                              (float)getBounds().getCentreY() / (float)juce::jmax(1, pa->getHeight()), getX() * 13 + getY() * 7);
-        }
-        g.drawImage(body, r, juce::RectanglePlacement::stretchToFit);
-        drawKnobPointer(g, r, shownPos, shownKind);
+        /* the OB-6's mark: a small white dot near the top's rim (the body itself is in the panel's picture) */
+        rvart::knobDot(g, cap(), juce::jlimit(0.0f, 1.0f, shownPos), 2.36f / juce::MathConstants<float>::pi, rvart::BLACK,
+                       1 + getX() * 7 + getY() * 131);
     }
     void poll() override
     {
@@ -217,35 +215,19 @@ public:
     }
     std::function<juce::RangedAudioParameter *()> param;   /* the parameter it sets (none: a function key) */
     float fw = BW, fh = BH;                                /* its key's size (PROGRAM SELECT's are small and square) */
+    bool key = false;                                     /* a program key (0-9): PROBLEM 6's stepped key with its LED */
+    juce::Rectangle<float> cap() const { return getLocalBounds().toFloat().withSizeKeepingCentre(fw, fh); }
     void paint(juce::Graphics &g) override
     {
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        int k = (lit ? 1 : 0) | (down ? 2 : 0) | (isMouseOver() ? 4 : 0);
-        auto r = getLocalBounds().toFloat();
-        auto big = r;
-        auto face = r.withSizeKeepingCentre(fw, fh);
-        if (sc != cacheScale) {
-            for (auto &c : cache)
-                c = juce::Image();
-            cacheScale = sc;
+        if (key) {
+            p6p::drawKeycap(g, cap(), lit, true, down, isMouseOver(), true);
+            return;
         }
-        if (cache[k].isNull()) {
-            cache[k] = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(big.getWidth() * sc)), juce::jmax(1, (int)std::ceil(big.getHeight() * sc)), true);
-            juce::Graphics cg(cache[k]);
-            cg.addTransform(juce::AffineTransform::scale(sc));
-            /* (no two keys sit exactly alike: each a hair turned and moved, its own wear) */
-            const int seed = getX() * 31 + getY() * 17;
-            juce::Random rnd(seed);
-            float ang = (rnd.nextFloat() - 0.5f) * 0.026f, ox = (rnd.nextFloat() - 0.5f) * 0.7f, oy = (rnd.nextFloat() - 0.5f) * 0.6f;
-            cg.addTransform(juce::AffineTransform::rotation(ang, face.getCentreX(), face.getCentreY()).translated(ox, oy));
-            drawButton(cg, face, lit, down, isMouseOver());
-            drawButtonWear(cg, face.withTrimmedBottom(2.4f).reduced(1.0f), lit, seed);
-        }
-        g.drawImage(cache[k], big, juce::RectanglePlacement::stretchToFit);
+        p6p::drawButtonLight(g, cap(), lit, down, isMouseOver());   /* (its body is in the panel's picture) */
     }
     bool hitTest(int x, int y) override
     {
-        return getLocalBounds().toFloat().withSizeKeepingCentre(BW + 8.0f, BH + 8.0f).contains((float)x, (float)y);
+        return cap().expanded(5.0f, 5.0f).contains((float)x, (float)y);
     }
     void poll() override
     {
@@ -277,8 +259,6 @@ private:
     std::function<void()> onPress;
     std::function<bool()> isOn;
     bool lit = false, down = false;
-    juce::Image cache[8];
-    float cacheScale = 0.0f;
 public:
     /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
     swtd::Found tip() { swtd::Found f; f.param = param ? param() : nullptr; return f; }
@@ -302,7 +282,7 @@ public:
     void paint(juce::Graphics &g) override
     {
         for (size_t i = 0; i < pts.size(); i++)
-            drawLed(g, pts[i] - getPosition().toFloat(), 7.0f, shown[i]);
+            p6p::drawLed(g, pts[i] - getPosition().toFloat(), 3.0f, shown[i]);
     }
     void poll() override
     {
@@ -358,7 +338,7 @@ public:
 class Seg : public juce::Component, public Panel::Live
 {
 public:
-    Seg(Panel &p) : panel(p) {}
+    Seg(Panel &p, std::function<juce::String()> what = {}, int digits = 3) : panel(p), custom(std::move(what)), n(digits) {}
     void poll() override
     {
         juce::String s = text();
@@ -369,18 +349,22 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        bool dots[3] = {false, false, last.endsWith(".")};
-        drawSevenSeg(g, getLocalBounds().toFloat(), last.upToFirstOccurrenceOf(".", false, false), dots);
+        auto r = getLocalBounds().toFloat().reduced(4.0f);
+        p6p::drawSegWindow(g, r);
+        p6p::drawSegText(g, r.reduced(3.0f, 2.0f), last.upToFirstOccurrenceOf(".", false, false), n);
+        p6p::drawSegGlass(g, r);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        if (!e.mods.isPopupMenu())
+        if (!custom && !e.mods.isPopupMenu())
             panel.programMenu(getScreenBounds());
     }
 
 private:
     juce::String text() const
     {
+        if (custom)
+            return custom();
         int pr = panel.proc.getCurrentProgram();
         bool fac = pr < NFACTORY;
         int idx = fac ? pr : pr - NFACTORY;
@@ -389,6 +373,8 @@ private:
         return s + (panel.proc.edited() ? "." : "");
     }
     Panel &panel;
+    std::function<juce::String()> custom;
+    int n = 3;
     juce::String last;
 };
 } // namespace
@@ -807,8 +793,8 @@ std::vector<Panel::Entry> Panel::entries() const
     switch (page) {
     case P_PROGRAM:
         /* what the OB-6 keeps behind a held button or in its globals, here per program */
-        for (int p : std::initializer_list<int>{P_GLIDE_MODE, P_UNI_VOICES, P_UNI_KEYMODE, P_UNI_RETRIG, P_ARP_RELATCH,
-                      P_PB_RANGE, P_AT_DEST, P_AT_AMT, P_PGM_VOL, P_SPLIT_POINT, P_VINTAGE_MODE})
+        for (int p : std::initializer_list<int>{P_DIST, P_GLIDE_MODE, P_UNI_VOICES, P_UNI_KEYMODE, P_UNI_RETRIG, P_ARP_RELATCH,
+                      P_PB_RANGE, P_PGM_VOL, P_SPLIT_POINT})
             pe(p);
         break;
     case P_GLOBAL: {
@@ -851,6 +837,26 @@ std::vector<Panel::Entry> Panel::entries() const
                     ed->setSize((int)std::lround(W * v / 10.0), (int)std::lround(H * v / 10.0));
             };
             e.text = [](int v) { return juce::String(v * 10) + " %"; };
+            es.push_back(e);
+        }
+        {
+            Entry e;
+            e.label = "Compare (the saved sound)";
+            e.lo = 0;
+            e.hi = 1;
+            e.get = [self] { return self->proc.compare ? 1 : 0; };
+            e.set = [self](int v) { self->proc.setCompare(v != 0); };
+            e.text = [](int v) { return juce::String(v ? "On" : "Off"); };
+            es.push_back(e);
+        }
+        {
+            Entry e;
+            e.label = "MPE";
+            e.lo = 0;
+            e.hi = 1;
+            e.get = [self] { return self->proc.mpeOn.load() ? 1 : 0; };
+            e.set = [self](int v) { self->proc.mpeOn = v != 0; };
+            e.text = [](int v) { return juce::String(v ? "On" : "Off"); };
             es.push_back(e);
         }
         {
@@ -1013,25 +1019,29 @@ void Panel::writeDialog()
 /* ------------------------------------------------------------------------------- the build --- */
 namespace L
 {
-/* the places (panel units). The top band, on raised plates: OSCILLATORS, MIXER, FILTER, ENVELOPES. The middle band:
- * LFO, X-MOD, the display, CLOCK / ARPEGGIATOR / SEQUENCER, EFFECTS. The bottom row: play and the programs */
-constexpr float T1 = 84, T2 = 186;               /* the plates' two rows */
-constexpr float R1 = 360, R2 = 466;              /* the middle band's two rows */
-constexpr float BOT = 590;                       /* the bottom row */
-constexpr float SK = KD * 0.66f;                 /* the bottom row's small knobs */
-constexpr float OSCX[6] = {135, 230, 325, 420, 512, 584};
-constexpr float MIXX[2] = {682, 780};
-constexpr float FRX = 896, FCX = 1000, FBX = 1104;
-constexpr float ENVX[5] = {1262, 1380, 1498, 1616, 1734};
-constexpr float ENV_VEL = 1846;
-constexpr float LFOK = 104, LFOB = 182, LFOD[3] = {300, 372, 444};
-constexpr float XMK = 542, XMD[3] = {624, 696, 768};
-constexpr float PBL = 830, PBR = 1088, OLX = 870, OLY = 328, OLW = 178, OLH = 108, SELX = 914, VALX = 1004;
-constexpr float CKX = 1162, ARX = 1236, OCX = 1314, SQX = 1386;
-constexpr float FXX[6] = {1478, 1558, 1638, 1718, 1794, 1868};
-constexpr float PROG0 = 1000, PROGD = 46.0f, PROGB = 25.0f;   /* PROGRAM SELECT: 0 .. 9 */
+/* the places (panel units), as the OB-6's panel has them: MODULATION on the left (AFTERTOUCH, X-MOD, LFO); along the
+ * top CLOCK, ARPEGGIATOR, SEQUENCER, EFFECTS; under them OSCILLATORS, MIXER, FILTER, ENVELOPES, OUTPUT; the bottom
+ * strip: play and the programs */
+constexpr float FACE_B = 618;                    /* the face's bottom (the lip under it) */
+constexpr float TOPK = 90;                       /* the top strip's knobs */
+constexpr float MK = 110, MB1 = 216, MB2 = 296, MB3 = 376;   /* MODULATION: its knobs, its three rows of buttons */
+constexpr float AT[2] = {92, 164}, XM[3] = {248, 324, 0}, LF[3] = {428, 498, 572};
+constexpr float LO1 = 252, LO2 = 376;            /* the lower right's two rows */
+constexpr float V1[2] = {672, 752}, V2[3] = {840, 920, 1000};
+constexpr float MX[2] = {1098, 1176};
+constexpr float FL[3] = {1268, 1344, 1404};
+constexpr float EV[6] = {1464, 1530, 1596, 1662, 1728, 1794};
+constexpr float OUTX[2] = {1866, 1938};
+constexpr float CLX[4] = {664, 728, 798, 868};   /* TAP TEMPO, BPM, its digits, VALUE */
+constexpr float ARX[3] = {1032, 1096, 1162};     /* ON/OFF, OCTAVES, MODE */
+constexpr float SQX[2] = {1286, 1338};
+constexpr float FXX[8] = {1400, 1456, 1520, 1594, 1670, 1730, 1792, 1854};   /* ON, EFFECT, TYPE, digits, MIX, CLK SYNC, digits 1 2, knob 1 */
+constexpr float FX2 = 1924;
+constexpr float BR = 524;                        /* the bottom strip's buttons */
+constexpr float SK = KD * 0.66f;                 /* its small knobs */
+constexpr float PROG0 = 1142, PROGD = 42.0f;     /* PROGRAM SELECT: 0 .. 9 */
 constexpr float progX(int i) { return PROG0 + PROGD * (float)i; }
-constexpr float PNUM = 21.0f;
+constexpr float OLX = 1752, OLY = 474, OLW = 166, OLH = 100;
 } // namespace L
 
 void Panel::build()
@@ -1046,20 +1056,20 @@ void Panel::build()
         place(c, x, y, size, size);
         return c;
     };
-    auto enc = [&](float x, float y, int p) {         /* an encoder on a parameter: a step a detent */
-        auto *c = add<Knob>(*this, P(p), touchP(p), KnobKind::encoder);
+    auto enc = [&](float x, float y, int p, float size = KD) {   /* a knob on a stepped parameter: a step a detent */
+        auto *c = add<Knob>(*this, P(p), touchP(p), KnobKind::pot);
         c->stepped = true;
-        place(c, x, y, KD * 0.92f, KD * 0.92f);
+        place(c, x, y, size, size);
         return c;
     };
-    auto encoder = [&](float x, float y, std::function<void(int)> f) {
+    auto encoder = [&](float x, float y, std::function<void(int)> f, float size) {
         auto *c = add<Knob>(*this, std::move(f));
-        place(c, x, y, KD * 0.92f, KD * 0.92f);
+        place(c, x, y, size, size);
         return c;
     };
     auto button = [&](float x, float y, std::function<void()> press, std::function<bool()> on) {
         auto *b = add<Btn>(std::move(press), std::move(on));
-        place(b, x, y, BW * 2.4f, BH * 2.6f);
+        place(b, x, y, BW * 2.2f, BH * 3.2f);
         return b;
     };
     auto leds = [&](std::vector<juce::Point<float>> pts, std::function<float(int)> lv, std::function<void(int)> pick = {}) {
@@ -1081,152 +1091,62 @@ void Panel::build()
         place(k, x, y, size, size);
         return k;
     };
+    auto list = [&](float x, float y0, int n, int p, int col = 0) {   /* a column of LEDs for a choice (click one) */
+        std::vector<juce::Point<float>> pts;
+        for (int i = 0; i < n; i++)
+            pts.push_back({x, y0 + 13.0f * (float)i});
+        leds(pts, [this, p, col](int i) { return proc.value(p) == col + i ? 1.0f : 0.0f; },
+             [this, p, col](int i) {
+                 proc.setValue(p, col + i);
+                 touch(p);
+             })->param = P(p);
+    };
 
-    /* OSCILLATORS: VCO 1 over VCO 2 */
-    knob(OSCX[0], T1, P_O1_FREQ, KnobKind::bipolar);
-    knob(OSCX[2], T1, P_O1_SHAPE);
-    knob(OSCX[3], T1, P_O1_PW);
-    tbtn(OSCX[4], T1 + 15, P_SYNC);
-    knob(OSCX[0], T2, P_O2_FREQ, KnobKind::bipolar);
-    knob(OSCX[1], T2, P_O2_DETUNE);
-    knob(OSCX[2], T2, P_O2_SHAPE);
-    knob(OSCX[3], T2, P_O2_PW);
-    tbtn(OSCX[4], T2 + 15, P_O2_LOFREQ);
-    tbtn(OSCX[5], T2 + 15, P_O2_KEY);
-    /* MIXER */
-    knob(MIXX[0], T1, P_O1_LEVEL);
-    knob(MIXX[1], T1, P_O2_LEVEL);
-    knob(MIXX[0], T2, P_SUB);
-    knob(MIXX[1], T2, P_NOISE);
-    /* FILTER: RESONANCE over MODE, the big FREQUENCY, BP over TRACK (its two LEDs: HALF, FULL) */
-    knob(FRX, T1, P_RESO);
-    knob(FRX, T2, P_FMODE);
-    knob(FCX, (T1 + T2) * 0.5f, P_CUTOFF, KnobKind::big, 150.0f);
-    tbtn(FBX, T1 + 15, P_BP);
-    button(FBX, T2 + 15,
+    /* MODULATION: AFTERTOUCH */
+    knob(128, MK, P_AT_AMT);
+    tbtn(AT[0], MB1, P_AT_VCO1);
+    tbtn(AT[1], MB1, P_AT_VCO2);
+    tbtn(AT[0], MB2, P_AT_LFO);
+    tbtn(AT[1], MB2, P_AT_AMP);
+    tbtn(AT[0], MB3, P_AT_FFREQ);
+    tbtn(AT[1], MB3, P_AT_FMODE);
+    /* X-MOD */
+    knob(XM[0], MK, P_XM_FENV);
+    knob(XM[1], MK, P_XM_VCO2);
+    tbtn(XM[0], MB1, P_XM_VCO1);
+    tbtn(XM[1], MB1, P_XM_SHAPE1);
+    tbtn(XM[0], MB2, P_XM_PW1);
+    tbtn(XM[1], MB2, P_XM_NORMBP);
+    tbtn(XM[0], MB3, P_XM_FFREQ);
+    tbtn(XM[1], MB3, P_XM_FMODE);
+    /* LFO: FREQUENCY, SHAPE (its five LEDs); LFO SYNC, INITIAL AMT; the six destinations */
+    knob(LF[0], MK, P_LFO_FREQ);
+    enc(LF[1], MK, P_LFO_SHAPE);
+    list(548, MK - 28, NLFOSHAPE, P_LFO_SHAPE);
+    tbtn(LF[0], MB1 - 6, P_LFO_SYNC);
+    knob(LF[2] - 22, MB1 - 12, P_LFO_AMT);
+    tbtn(LF[0], MB2, P_LFO_VCO1);
+    tbtn(LF[1], MB2, P_LFO_VCO2);
+    button(LF[2], MB2,                       /* PULSE WIDTH: off, 1, 2, both (its two LEDs) */
            [this] {
-               proc.setValue(P_TRACK, (proc.value(P_TRACK) + 1) % NTRACK);
-               touch(P_TRACK);
-           },
-           [] { return false; })->param = P(P_TRACK);
-    leds({{FBX - 14.0f, T2 - 22.0f}, {FBX + 14.0f, T2 - 22.0f}}, [this](int i) { return proc.value(P_TRACK) == i + 1 ? 1.0f : 0.0f; },
-         [this](int i) {
-             proc.setValue(P_TRACK, proc.value(P_TRACK) == i + 1 ? 0 : i + 1);
-             touch(P_TRACK);
-         })->param = P(P_TRACK);
-    /* ENVELOPES: FILTER over LOUDNESS */
-    {
-        const int fe[5] = {P_FE_ATT, P_FE_DEC, P_FE_SUS, P_FE_REL, P_FE_AMT}, ae[5] = {P_AE_ATT, P_AE_DEC, P_AE_SUS, P_AE_REL, P_AE_AMT};
-        for (int i = 0; i < 5; i++) {
-            knob(ENVX[i], T1, fe[i]);
-            knob(ENVX[i], T2, ae[i]);
-        }
-        tbtn(ENV_VEL, T1 + 15, P_FE_VEL);
-        tbtn(ENV_VEL, T2 + 15, P_AE_VEL);
-    }
-
-    /* LFO: FREQUENCY over INITIAL AMT, SHAPE (its five LEDs) over SYNC, the six destinations */
-    knob(LFOK, R1, P_LFO_FREQ);
-    knob(LFOK, R2, P_LFO_AMT);
-    button(LFOB, R1 + 15,
-           [this] {
-               proc.setValue(P_LFO_SHAPE, (proc.value(P_LFO_SHAPE) + 1) % NLFOSHAPE);
-               touch(P_LFO_SHAPE);
-           },
-           [] { return false; })->param = P(P_LFO_SHAPE);
-    {
-        std::vector<juce::Point<float>> sp;
-        for (int i = 0; i < NLFOSHAPE; i++)
-            sp.push_back({218.0f, R1 - 34.0f + 17.0f * (float)i});
-        leds(sp, [this](int i) { return proc.value(P_LFO_SHAPE) == i ? 1.0f : 0.0f; },
-             [this](int i) {
-                 proc.setValue(P_LFO_SHAPE, i);
-                 touch(P_LFO_SHAPE);
-             })->param = P(P_LFO_SHAPE);
-    }
-    tbtn(LFOB, R2 + 15, P_LFO_SYNC);
-    tbtn(LFOD[0], R1 + 15, P_LFO_VCO1);
-    tbtn(LFOD[1], R1 + 15, P_LFO_VCO2);
-    /* PULSE WIDTH: off, 1, 2, both (its two LEDs) */
-    button(LFOD[2], R1 + 15,
-           [this] {
-               int s = (proc.value(P_LFO_PW1) ? 1 : 0) + (proc.value(P_LFO_PW2) ? 2 : 0);
-               s = (s + 1) % 4;
-               proc.setValue(P_LFO_PW1, s & 1);
-               proc.setValue(P_LFO_PW2, s >> 1);
+               int st = ((proc.value(P_LFO_PW1) ? 1 : 0) + (proc.value(P_LFO_PW2) ? 2 : 0) + 1) % 4;
+               proc.setValue(P_LFO_PW1, st & 1);
+               proc.setValue(P_LFO_PW2, st >> 1);
                touch(P_LFO_PW1);
            },
            [this] { return proc.value(P_LFO_PW1) || proc.value(P_LFO_PW2); })->param = P(P_LFO_PW1);
-    leds({{LFOD[2] - 12.0f, R1 - 20.0f}, {LFOD[2] + 12.0f, R1 - 20.0f}},
-         [this](int i) { return proc.value(i ? P_LFO_PW2 : P_LFO_PW1) ? 1.0f : 0.0f; },
+    leds({{LF[2] - 9.0f, MB2 - 17.0f}, {LF[2] + 9.0f, MB2 - 17.0f}}, [this](int i) { return proc.value(i ? P_LFO_PW2 : P_LFO_PW1) ? 1.0f : 0.0f; },
          [this](int i) {
              int p = i ? P_LFO_PW2 : P_LFO_PW1;
              proc.setValue(p, proc.value(p) ? 0 : 1);
              touch(p);
          })->param = P(P_LFO_PW1);
-    tbtn(LFOD[0], R2 + 15, P_LFO_AMP);
-    tbtn(LFOD[1], R2 + 15, P_LFO_FFREQ);
-    tbtn(LFOD[2], R2 + 15, P_LFO_FMODE);
-    /* X-MOD: its two sources, its six destinations */
-    knob(XMK, R1, P_XM_FENV);
-    knob(XMK, R2, P_XM_VCO2);
-    tbtn(XMD[0], R1 + 15, P_XM_VCO1);
-    tbtn(XMD[1], R1 + 15, P_XM_SHAPE1);
-    tbtn(XMD[2], R1 + 15, P_XM_PW1);
-    tbtn(XMD[0], R2 + 15, P_XM_FFREQ);
-    tbtn(XMD[1], R2 + 15, P_XM_FMODE);
-    tbtn(XMD[2], R2 + 15, P_XM_NORMBP);
+    tbtn(LF[0], MB3, P_LFO_AMP);
+    tbtn(LF[1], MB3, P_LFO_FFREQ);
+    tbtn(LF[2], MB3, P_LFO_FMODE);
 
-    /* the display and its buttons: GLOBALS, PROGRAM, PHONE | COMPARE, WRITE, MPE; SELECT, VALUE; < > over it */
-    {
-        button(PBL, R1 - 22,
-               [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); },
-               [this] { return page == P_GLOBAL; });
-        button(PBL, R1 + 46,
-               [this] {
-                   if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: PROGRAM puts a rest) */
-                       proc.command(ObmProcessor::C_REST);
-                       return;
-                   }
-                   openPage(page == P_PROGRAM ? P_HOME : P_PROGRAM);
-               },
-               [this] { return page == P_PROGRAM; });
-        button(PBL, R2 + 32, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(48, 30).withCentre({(int)PBL, (int)(R2 + 32)})); },
-               [this] { return proc.remote.isEnabled(); });
-        auto step = [this](int d) {
-            return [this, d] {
-                int n = proc.programCount();
-                if (n > 0)
-                    gotoProgram((proc.getCurrentProgram() + d + n) % n);
-            };
-        };
-        button(OLX + 24, 306, step(-1), [] { return false; });
-        button(OLX + OLW - 24, 306, step(1), [] { return false; });
-        auto *o = add<Oled>(*this);
-        o->setBounds(Rectangle<float>(OLX, OLY, OLW, OLH).toNearestInt());
-        oledView = o;
-        encoder(SELX, R2 + 20, [this](int d) { selectTurn(d); });
-        encoder(VALX, R2 + 20, [this](int d) { valueTurn(d); });
-        button(PBR, R1 - 22, [this] { proc.setCompare(!proc.compare); }, [this] { return proc.compare; });
-        button(PBR, R1 + 46,
-               [this] {
-                   if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: WRITE ties) */
-                       proc.command(ObmProcessor::C_TIE);
-                       return;
-                   }
-                   writeDialog();
-               },
-               [] { return false; });
-        button(PBR, R2 + 32,
-               [this] {
-                   proc.mpeOn = !proc.mpeOn.load();
-                   message(proc.mpeOn.load() ? "MPE on:\nchannels 2-16 each a note" : "MPE off");
-               },
-               [this] { return proc.mpeOn.load(); });
-    }
-    /* CLOCK: BPM over TAP TEMPO */
-    enc(CKX, R1, P_BPM);
-    button(CKX, R2 + 15,
+    /* CLOCK: TAP TEMPO, BPM, its digits, VALUE (its ten LEDs) */
+    button(CLX[0], TOPK,
            [this] {
                double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
                if (!taps.empty() && now - taps.back() > 2.0)
@@ -1241,36 +1161,159 @@ void Panel::build()
                }
            },
            [this] { return proc.beatLed.load(); });
-    /* ARPEGGIATOR: ON over MODE, OCTAVES (three LEDs) over VALUE */
-    tbtn(ARX, R1 + 15, P_ARP_ON);
-    enc(ARX, R2, P_ARP_MODE);
-    enc(OCX, R1, P_ARP_OCT);
-    leds({{OCX - 40.0f, R1 - 26.0f}, {OCX - 40.0f, R1 - 9.0f}, {OCX - 40.0f, R1 + 8.0f}}, [this](int i) { return proc.value(P_ARP_OCT) == 3 - i ? 1.0f : 0.0f; },
-         [this](int i) { proc.setValue(P_ARP_OCT, 3 - i); })->param = P(P_ARP_OCT);
-    enc(OCX, R2, P_DIVIDE);
-    /* SEQUENCER: RECORD over PLAY */
-    button(SQX, R1 + 15, [this] { proc.command(ObmProcessor::C_RECORD, proc.recording.load() ? 0 : 1); },
-           [this] { return proc.recording.load(); });
-    tbtn(SQX, R2 + 15, P_SEQ_PLAY);
-    /* EFFECTS: A over B (TYPE, MIX, 1, 2, CLK SYNC); ON over DISTORTION */
-    for (int r = 0; r < 2; r++) {
-        float y = r ? R2 : R1;
-        int b = r ? P_FXB_TYPE : P_FXA_TYPE;
-        enc(FXX[0], y, b);
-        knob(FXX[1], y, b + 1);
-        knob(FXX[2], y, b + 2);
-        knob(FXX[3], y, b + 3);
-        tbtn(FXX[4], y + 15, b + 4);
-    }
-    tbtn(FXX[5], R1 + 15, P_FX_ON);
-    knob(FXX[5], R2, P_DIST);
-
-    /* the bottom row: PORTAMENTO and its RATE, UNISON and DETUNE, HOLD, VINTAGE; TRANSPOSE, LOW SPLIT; BANK, the
-     * program's number, 0 .. 9, FACTORY; PAN SPREAD, VOLUME; VOICES, HOST SYNC */
+    knob(CLX[1], TOPK, P_BPM);
+    add<Seg>(*this, [this] { return juce::String((int)std::lround(proc.bpmNow.load())); }, 3)->setBounds(Rectangle<float>(66, 36).withCentre({CLX[2], TOPK}).toNearestInt());
+    enc(CLX[3], TOPK, P_DIVIDE);
+    list(906, TOPK - 30, 5, P_DIVIDE);
+    list(950, TOPK - 30, 5, P_DIVIDE, 5);
+    /* ARPEGGIATOR: ON/OFF, OCTAVES (three LEDs), MODE (five LEDs) */
+    tbtn(ARX[0], TOPK, P_ARP_ON);
+    enc(ARX[1], TOPK, P_ARP_OCT);
+    enc(ARX[2], TOPK, P_ARP_MODE);
+    list(1198, TOPK - 30, NARPMODE, P_ARP_MODE);
+    /* SEQUENCER: RECORD, PLAY */
+    button(SQX[0], TOPK, [this] { proc.command(ObmProcessor::C_RECORD, proc.recording.load() ? 0 : 1); }, [this] { return proc.recording.load(); });
+    tbtn(SQX[1], TOPK, P_SEQ_PLAY);
+    /* EFFECTS: ON/OFF; EFFECT (A or B, its two LEDs); TYPE, MIX, CLK SYNC, 1, 2 on the slot chosen; the digits: A's and
+     * B's types, the chosen one's 1 and 2 */
     {
-        tbtn(96, BOT - 6, P_GLIDE);
-        knob(164, BOT - 8, P_GLIDE_RATE, KnobKind::pot, SK);
-        button(246, BOT - 6,
+        auto fx = [this](int off) { return [this, off]() -> juce::RangedAudioParameter * { return proc.param((fxSel ? P_FXB_TYPE : P_FXA_TYPE) + off); }; };
+        auto fxTouch = [this](int off) { return [this, off](juce::RangedAudioParameter *) { touch((fxSel ? P_FXB_TYPE : P_FXA_TYPE) + off); }; };
+        auto fknob = [&](float x, float y, int off, float size, bool step) {
+            auto *c = add<Knob>(*this, fx(off), fxTouch(off), KnobKind::pot);
+            c->stepped = step;
+            place(c, x, y, size, size);
+        };
+        tbtn(FXX[0], TOPK, P_FX_ON);
+        button(FXX[1], TOPK, [this] { fxSel = 1 - fxSel; }, [] { return false; });
+        leds({{FXX[1] - 10.0f, TOPK - 22.0f}, {FXX[1] + 10.0f, TOPK - 22.0f}}, [this](int i) { return fxSel == i ? 1.0f : 0.0f; },
+             [this](int i) { fxSel = i; });
+        fknob(FXX[2], TOPK, 0, KD, true);
+        auto typeOf = [this](int p) { return juce::String(FXTYPE_SHORT[juce::jlimit(0, NFXTYPE - 1, proc.value(p))]); };
+        add<Seg>(*this, [typeOf] { return typeOf(P_FXA_TYPE); }, 3)->setBounds(Rectangle<float>(66, 30).withCentre({FXX[3], TOPK - 17.0f}).toNearestInt());
+        add<Seg>(*this, [typeOf] { return typeOf(P_FXB_TYPE); }, 3)->setBounds(Rectangle<float>(66, 30).withCentre({FXX[3], TOPK + 17.0f}).toNearestInt());
+        fknob(FXX[4], TOPK, 1, KD, false);
+        button(FXX[5], TOPK,
+               [this] {
+                   int p = (fxSel ? P_FXB_TYPE : P_FXA_TYPE) + 4;
+                   proc.setValue(p, proc.value(p) ? 0 : 1);
+                   touch(p);
+               },
+               [this] { return proc.value((fxSel ? P_FXB_TYPE : P_FXA_TYPE) + 4) != 0; })->param = fx(4);
+        auto val = [this](int off) { return [this, off] { return juce::String(proc.value((fxSel ? P_FXB_TYPE : P_FXA_TYPE) + off)).paddedLeft(' ', 3); }; };
+        add<Seg>(*this, val(2), 3)->setBounds(Rectangle<float>(52, 30).withCentre({FXX[6], TOPK - 17.0f}).toNearestInt());
+        add<Seg>(*this, val(3), 3)->setBounds(Rectangle<float>(52, 30).withCentre({FXX[6], TOPK + 17.0f}).toNearestInt());
+        fknob(FXX[7], TOPK, 2, KD * 0.9f, false);
+        fknob(FX2, TOPK, 3, KD * 0.9f, false);
+    }
+
+    /* OSCILLATORS: VCO 1 (FREQUENCY, SYNC; SHAPE, PULSE WIDTH), VCO 2 (FREQUENCY, DETUNE, LOW FREQ; SHAPE, PULSE
+     * WIDTH, KEYBOARD) */
+    knob(V1[0], LO1, P_O1_FREQ, KnobKind::bipolar);
+    tbtn(V1[1], LO1, P_SYNC);
+    knob(V1[0], LO2, P_O1_SHAPE);
+    knob(V1[1], LO2, P_O1_PW);
+    knob(V2[0], LO1, P_O2_FREQ, KnobKind::bipolar);
+    knob(V2[1], LO1, P_O2_DETUNE);
+    tbtn(V2[2], LO1, P_O2_LOFREQ);
+    knob(V2[0], LO2, P_O2_SHAPE);
+    knob(V2[1], LO2, P_O2_PW);
+    tbtn(V2[2], LO2, P_O2_KEY);
+    /* MIXER */
+    knob(MX[0], LO1, P_O1_LEVEL);
+    knob(MX[1], LO1, P_O2_LEVEL);
+    knob(MX[0], LO2, P_SUB);
+    knob(MX[1], LO2, P_NOISE);
+    /* FILTER: FREQUENCY, RESONANCE; the mode (LP - NOTCH - HP), BP, TRACK (HALF, FULL) */
+    knob(FL[0], LO1, P_CUTOFF);
+    knob(FL[2] - 22.0f, LO1, P_RESO);
+    knob(FL[0], LO2, P_FMODE);
+    tbtn(FL[1], LO2, P_BP);
+    button(FL[2], LO2,
+           [this] {
+               proc.setValue(P_TRACK, (proc.value(P_TRACK) + 1) % NTRACK);
+               touch(P_TRACK);
+           },
+           [] { return false; })->param = P(P_TRACK);
+    leds({{FL[2] - 13.0f, LO2 - 19.0f}, {FL[2] + 13.0f, LO2 - 19.0f}}, [this](int i) { return proc.value(P_TRACK) == i + 1 ? 1.0f : 0.0f; },
+         [this](int i) {
+             proc.setValue(P_TRACK, proc.value(P_TRACK) == i + 1 ? 0 : i + 1);
+             touch(P_TRACK);
+         })->param = P(P_TRACK);
+    /* ENVELOPES: FILTER ENVELOPE over LOUDNESS ENVELOPE */
+    {
+        const int fe[5] = {P_FE_ATT, P_FE_DEC, P_FE_SUS, P_FE_REL, P_FE_AMT}, ae[5] = {P_AE_ATT, P_AE_DEC, P_AE_SUS, P_AE_REL, P_AE_AMT};
+        for (int i = 0; i < 5; i++) {
+            knob(EV[i], LO1, fe[i]);
+            knob(EV[i], LO2, ae[i]);
+        }
+        tbtn(EV[5], LO1, P_FE_VEL);
+        tbtn(EV[5], LO2, P_AE_VEL);
+    }
+    /* OUTPUT: PAN SPREAD, PRGM VOL; MASTER VOLUME, VOICES (6 / 12) */
+    knob(OUTX[0], LO1, P_SPREAD);
+    knob(OUTX[1], LO1, P_PGM_VOL);
+    gknob(OUTX[0], LO2, "volume", KD);
+    button(OUTX[1], LO2,
+           [this, glob] {
+               auto *q = glob("voices");
+               q->beginChangeGesture();
+               q->setValueNotifyingHost(q->getValue() > 0.5f ? 0.0f : 1.0f);
+               q->endChangeGesture();
+               touchGlobal(q);
+           },
+           [] { return false; })->param = [glob] { return glob("voices"); };
+    leds({{OUTX[1] - 10.0f, LO2 - 19.0f}, {OUTX[1] + 10.0f, LO2 - 19.0f}}, [glob](int i) { return (glob("voices")->getValue() > 0.5f) == (i == 1) ? 1.0f : 0.0f; },
+         [this, glob](int i) {
+             auto *q = glob("voices");
+             q->beginChangeGesture();
+             q->setValueNotifyingHost(i ? 1.0f : 0.0f);
+             q->endChangeGesture();
+             touchGlobal(q);
+         })->param = [glob] { return glob("voices"); };
+
+    /* the bottom strip */
+    {
+        auto tp = [this, glob](int d) {
+            return [this, glob, d] {
+                auto *q = glob("transpose");
+                int v = juce::jlimit(-2, 2, (int)std::lround(q->convertFrom0to1(q->getValue())) + d);
+                q->beginChangeGesture();
+                q->setValueNotifyingHost(q->convertTo0to1((float)v));
+                q->endChangeGesture();
+                touchGlobal(q);
+            };
+        };
+        button(76, BR, tp(-1), [] { return false; })->param = [glob] { return glob("transpose"); };
+        button(190, BR, tp(1), [] { return false; })->param = [glob] { return glob("transpose"); };
+        std::vector<juce::Point<float>> tpp;
+        for (int i = 0; i < 5; i++)
+            tpp.push_back({109.0f + 12.5f * (float)i, BR});
+        leds(tpp, [glob](int i) {
+            auto *q = glob("transpose");
+            return (int)std::lround(q->convertFrom0to1(q->getValue())) == i - 2 ? 1.0f : 0.0f;
+        })->param = [glob] { return glob("transpose"); };
+        button(262, BR,                       /* WHL RANGE: the bend's range, 2 / 5 / 7 / 12 */
+               [this] {
+                   static const int R[4] = {2, 5, 7, 12};
+                   int v = proc.value(P_PB_RANGE), k = 0;
+                   while (k < 4 && R[k] <= v)
+                       k++;
+                   proc.setValue(P_PB_RANGE, R[k % 4]);
+                   touch(P_PB_RANGE);
+               },
+               [] { return false; })->param = P(P_PB_RANGE);
+        button(330, BR, [this] { proc.command(ObmProcessor::C_HOLD, proc.holdNow.load() ? 0 : 1); }, [this] { return proc.holdNow.load(); });
+        knob(398, BR - 4, P_GLIDE_RATE, KnobKind::pot, SK);
+        tbtn(470, BR, P_GLIDE);
+        button(548, BR,                       /* KEY MODE: low, high, last (unison's note priority) */
+               [this] {
+                   proc.setValue(P_UNI_KEYMODE, (proc.value(P_UNI_KEYMODE) + 1) % NKEYMODE);
+                   touch(P_UNI_KEYMODE);
+               },
+               [] { return false; })->param = P(P_UNI_KEYMODE);
+        knob(620, BR - 4, P_VINTAGE, KnobKind::pot, SK);
+        button(690, BR,
                [this] {
                    if (proc.keysHeld.load() > 0) {   /* keys held: CHORD MEMORY (one key: cleared) */
                        proc.command(ObmProcessor::C_CHORD);
@@ -1285,28 +1328,7 @@ void Panel::build()
                    touch(P_UNI_VOICES);
                },
                isOn(P_UNISON))->param = P(P_UNISON);
-        knob(314, BOT - 8, P_VINTAGE, KnobKind::pot, SK);
-        button(396, BOT - 6, [this] { proc.command(ObmProcessor::C_HOLD, proc.holdNow.load() ? 0 : 1); }, [this] { return proc.holdNow.load(); });
-        tbtn(464, BOT - 6, P_VINTAGE_MODE);
-        auto tp = [this, glob](int d) {
-            return [this, glob, d] {
-                auto *q = glob("transpose");
-                int v = juce::jlimit(-2, 2, (int)std::lround(q->convertFrom0to1(q->getValue())) + d);
-                q->beginChangeGesture();
-                q->setValueNotifyingHost(q->convertTo0to1((float)v));
-                q->endChangeGesture();
-                touchGlobal(q);
-            };
-        };
-        button(540, BOT - 6, tp(-1), [] { return false; })->param = [glob] { return glob("transpose"); };
-        button(660, BOT - 6, tp(1), [] { return false; })->param = [glob] { return glob("transpose"); };
-        std::vector<juce::Point<float>> tpp;
-        for (int i = 0; i < 5; i++)
-            tpp.push_back({574.0f + 13.0f * (float)i, BOT - 6.0f});
-        leds(tpp, [this, glob](int i) {
-            auto *q = glob("transpose");
-            return (int)std::lround(q->convertFrom0to1(q->getValue())) == i - 2 ? 1.0f : 0.0f;
-        })->param = [glob] { return glob("transpose"); };
+        tbtn(756, BR, P_VINTAGE_MODE);
         auto split = [this](int p, int other) {
             return [this, p, other] {
                 bool on = proc.value(p) == 0;
@@ -1316,20 +1338,32 @@ void Panel::build()
                 touch(p);
             };
         };
-        button(726, BOT - 6, split(P_SPLIT_2, P_SPLIT_1), isOn(P_SPLIT_2))->param = P(P_SPLIT_2);
-        button(790, BOT - 6, split(P_SPLIT_1, P_SPLIT_2), isOn(P_SPLIT_1))->param = P(P_SPLIT_1);
-        button(866, BOT - 6,
+        button(822, BR, split(P_SPLIT_2, P_SPLIT_1), isOn(P_SPLIT_2))->param = P(P_SPLIT_2);
+        button(880, BR, split(P_SPLIT_1, P_SPLIT_2), isOn(P_SPLIT_1))->param = P(P_SPLIT_1);
+        /* BANK: factory or yours; the program's number; TENS: the next ten; 0 .. 9 */
+        button(950, BR,
+               [this] {
+                   bool fac = proc.getCurrentProgram() < NFACTORY;
+                   if (fac) {
+                       if (proc.userPrograms.empty())
+                           message("No programs of your own yet:\nWRITE keeps one");
+                       else
+                           gotoProgram(NFACTORY);
+                   } else
+                       gotoProgram(0);
+               },
+               [this] { return proc.getCurrentProgram() >= NFACTORY; });
+        add<Seg>(*this)->setBounds(Rectangle<float>(82, 42).withCentre({1018.0f, BR}).toNearestInt());
+        button(1086, BR,
                [this] {
                    bool fac = proc.getCurrentProgram() < NFACTORY;
                    int n = fac ? NFACTORY : (int)proc.userPrograms.size(), banks = juce::jmax(1, (n + 9) / 10);
                    bank = (bank + 1) % banks;
-                   message(juce::String(fac ? "FACTORY" : "YOUR") + " BANK " + juce::String(bank) + ":\npick a program 0-9");
+                   message(juce::String(fac ? "FACTORY" : "YOUR") + " PROGRAMS " + juce::String(bank * 10) + "-" + juce::String(bank * 10 + 9) + ":\npick one with 0-9");
                },
                [] { return false; });
-        auto *seg = add<Seg>(*this);
-        seg->setBounds(Rectangle<float>(904, BOT - 26, 66, 38).toNearestInt());
         for (int i = 0; i < 10; i++) {
-            auto *pb = button(progX(i), BOT - 6,
+            auto *pb = button(progX(i), BR + 2,
                    [this, i] {
                        bool fac = proc.getCurrentProgram() < NFACTORY;
                        int base = fac ? 0 : NFACTORY, n = fac ? NFACTORY : (int)proc.userPrograms.size();
@@ -1341,48 +1375,38 @@ void Panel::build()
                        int pr = proc.getCurrentProgram();
                        return bankOf(pr) == bank && (pr < NFACTORY ? pr : pr - NFACTORY) % 10 == i;
                    });
-            pb->fw = pb->fh = PROGB;
+            pb->key = true;
+            pb->fw = 34.0f;
+            pb->fh = 30.0f;
         }
-        button(1490, BOT - 6,
+        /* WRITE, GLOBALS, PROGRAM (the program's own settings); the display, SELECT and VALUE */
+        button(1582, BR,
                [this] {
-                   bool fac = proc.getCurrentProgram() < NFACTORY;
-                   if (fac) {
-                       if (proc.userPrograms.empty())
-                           message("No programs of your own yet:\nWRITE keeps one");
-                       else
-                           gotoProgram(NFACTORY);
-                   } else
-                       gotoProgram(0);
+                   if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: WRITE ties) */
+                       proc.command(ObmProcessor::C_TIE);
+                       return;
+                   }
+                   writeDialog();
                },
-               [this] { return proc.getCurrentProgram() < NFACTORY; });
-        knob(1566, BOT - 8, P_SPREAD, KnobKind::pot, SK);
-        gknob(1640, BOT - 8, "volume", SK);
-        button(1716, BOT - 6,
-               [this, glob] {
-                   auto *q = glob("voices");
-                   q->beginChangeGesture();
-                   q->setValueNotifyingHost(q->getValue() > 0.5f ? 0.0f : 1.0f);
-                   q->endChangeGesture();
-                   touchGlobal(q);
+               [] { return false; });
+        button(1640, BR, [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; });
+        button(1700, BR,
+               [this] {
+                   if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: PROGRAM puts a rest) */
+                       proc.command(ObmProcessor::C_REST);
+                       return;
+                   }
+                   openPage(page == P_PROGRAM ? P_HOME : P_PROGRAM);
                },
-               [] { return false; })->param = [glob] { return glob("voices"); };
-        leds({{1744.0f, BOT - 16.0f}, {1744.0f, BOT + 2.0f}}, [this, glob](int i) { return (glob("voices")->getValue() > 0.5f) == (i == 1) ? 1.0f : 0.0f; },
-             [this, glob](int i) {
-                 auto *q = glob("voices");
-                 q->beginChangeGesture();
-                 q->setValueNotifyingHost(i ? 1.0f : 0.0f);
-                 q->endChangeGesture();
-                 touchGlobal(q);
-             })->param = [glob] { return glob("voices"); };
-        button(1830, BOT - 6,
-               [this, glob] {
-                   auto *q = glob("host_sync");
-                   q->beginChangeGesture();
-                   q->setValueNotifyingHost(q->getValue() > 0.5f ? 0.0f : 1.0f);
-                   q->endChangeGesture();
-                   touchGlobal(q);
-               },
-               [glob] { return glob("host_sync")->getValue() > 0.5f; })->param = [glob] { return glob("host_sync"); };
+               [this] { return page == P_PROGRAM; });
+        auto *o = add<Oled>(*this);
+        o->setBounds(Rectangle<float>(OLX, OLY, OLW, OLH).toNearestInt());
+        oledView = o;
+        /* PHONE (on the lip, by the ?): the phone remote's QR code, lit while the remote is on */
+        button(1428, FACE_B + 23, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(48, 30).withCentre({1428, (int)FACE_B + 23})); },
+               [this] { return proc.remote.isEnabled(); });
+        encoder(1950, BR - 26, [this](int d) { selectTurn(d); }, SK * 0.92f);
+        encoder(1950, BR + 30, [this](int d) { valueTurn(d); }, SK * 0.92f);
     }
 }
 
@@ -1390,253 +1414,275 @@ void Panel::build()
 void Panel::paintBackground(juce::Graphics &g, float sc)
 {
     paintBackgroundRaw(g, sc);
-    /* the studio lamp to the synth's left, mirrored in the powder-coated metal */
-    float d = juce::jmin(sc, 2.0f);
-    if (sheen.isNull() || std::fabs(d - sheenDensity) > 0.01f) {
-        sheenDensity = d;
-        sheen = f5ui::makeSheen(W, H, d);
-    }
-    g.drawImage(sheen, juce::Rectangle<float>(0.0f, 0.0f, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
 }
 
 void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
 {
     using namespace juce;
     using namespace L;
-    const float cap = 36.0f, lipY = 640.0f;
-    auto face = Rectangle<float>(cap, 0.0f, (float)W - 2.0f * cap, lipY);
-    drawPanelFace(g, face, sc);
-    drawEndCap(g, Rectangle<float>(0.0f, 0.0f, cap, (float)H), true);
-    drawEndCap(g, Rectangle<float>((float)W - cap, 0.0f, cap, (float)H), false);
-    drawLip(g, Rectangle<float>(cap, lipY, (float)W - 2.0f * cap, (float)H - lipY));
-    for (float x : {cap, (float)W - cap}) {           /* the caps' shadow on the panel */
-        bool left = x < 100.0f;
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.5f), x, 0.0f, Colours::transparentBlack, x + (left ? 10.0f : -10.0f), 0.0f, false));
-        g.fillRect(left ? Rectangle<float>(x, 0.0f, 10.0f, lipY) : Rectangle<float>(x - 10.0f, 0.0f, 10.0f, lipY));
+    juce::ignoreUnused(sc);
+    const float cheek = 40.0f;
+    auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
+    auto face = Rectangle<float>(cheek, 0.0f, (float)W - 2.0f * cheek, FACE_B);
+    /* the face: the OB-6's deep blue-black, here a little lighter, finely powder coated; the lamp's fall-off on it */
+    {
+        g.setGradientFill(ColourGradient(Colour(0xff30343b), face.getX(), face.getY(), Colour(0xff25282e), face.getX(), face.getBottom(), false));
+        g.fillRect(face);
+        Random rnd(6);
+        for (int i = 0; i < 26000; i++) {        /* (the powder coat's grain: fine, light and dark) */
+            float x = face.getX() + rnd.nextFloat() * face.getWidth(), y = rnd.nextFloat() * face.getHeight();
+            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.025f + 0.03f * rnd.nextFloat()));
+            g.fillRect(x, y, 0.8f, 0.8f);
+        }
+        rvart::lampFalloff(g, face);
     }
-    /* the lip: the maker's tag, the name */
-    drawTag(g, Rectangle<float>(64.0f, lipY + 13.0f, 230.0f, 26.0f), Colour(0xffe8e8e4));
-    drawLogo(g, Rectangle<float>(1520.0f, lipY + 10.0f, 360.0f, 32.0f), Colour(0xfff0f0ec));
+    /* the lip under the face: black, the maker's tag and the name on it */
+    {
+        auto lip = Rectangle<float>(cheek, FACE_B, (float)W - 2.0f * cheek, (float)H - FACE_B);
+        g.setGradientFill(ColourGradient(Colour(0xff1a1b1d), 0.0f, lip.getY(), Colour(0xff0b0b0c), 0.0f, lip.getBottom(), false));
+        g.fillRect(lip);
+        g.setColour(Colours::white.withAlpha(0.10f));
+        g.fillRect(lip.withHeight(1.0f));
+        drawTag(g, Rectangle<float>(70.0f, FACE_B + 10.0f, 220.0f, 25.0f), Colour(0xffe8e8e4));
+        drawLogo(g, Rectangle<float>(1560.0f, FACE_B + 9.0f, 380.0f, 30.0f), Colour(0xfff0f0ec));
+        drawLegend(g, "PHONE", Rectangle<float>(1340.0f, FACE_B + 16.0f, 60.0f, 14.0f), 10.0f, Justification::centredRight);
+    }
+    /* the walnut cheeks (PROBLEM 6's), their shadow on the panel */
+    p6p::drawWoodCheek(g, all.withWidth(cheek), false, 1);
+    p6p::drawWoodCheek(g, all.withLeft((float)W - cheek), true, 2);
+    for (float x : {cheek, (float)W - cheek}) {
+        bool left = x < 100.0f;
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
+        g.fillRect(left ? Rectangle<float>(x, 0.0f, 12.0f, (float)H) : Rectangle<float>(x - 12.0f, 0.0f, 12.0f, (float)H));
+    }
 
+    const Colour cy(0xff35d6ec);
     auto C = [](float x, float y, float w, float h) { return Rectangle<float>(w, h).withCentre({x, y}); };
-    auto under = [&](float x, float y, const String &t, float dy = 33.0f, float size = LS) { drawLegend(g, t, C(x, y + dy + 6.0f, 120.0f, 14.0f), size); };
-    auto underB = [&](float x, float y, const String &t, float size = LS - 0.5f) { drawLegend(g, t, C(x, y + 24.0f, 84.0f, 14.0f), size); };
-    auto underS = [&](float x, float y, const String &t) { drawLegend(g, t, C(x, y + 29.0f, 84.0f, 13.0f), LS - 1.0f); };
-    auto small = [&](float x, float y, const String &t, float size = 9.5f, Justification j = Justification::centred) {
-        if (j == Justification::centredLeft)          /* (from x on) */
-            drawLegend(g, t, Rectangle<float>(x, y - 6.0f, 90.0f, 12.0f), size, j);
+    auto label = [&](float x, float y, const String &t, float size = 10.5f) { drawLegend(g, t, C(x, y, 92.0f, 13.0f), size); };
+    auto underK = [&](float x, float y, const String &t, float size = 10.5f) { label(x, y + 41.0f, t, size); };   /* under a knob */
+    auto underB = [&](float x, float y, const String &t, float size = 9.5f) { label(x, y + 20.0f, t, size); };    /* under a button */
+    auto small = [&](float x, float y, const String &t, float size = 8.5f, Justification j = Justification::centred) {
+        if (j == Justification::centredLeft)
+            drawLegend(g, t, Rectangle<float>(x, y - 6.0f, 80.0f, 12.0f), size, j);
         else
-            drawLegend(g, t, C(x, y, 90.0f, 12.0f), size, j);
+            drawLegend(g, t, C(x, y, 80.0f, 12.0f), size, j);
     };
-    auto title = [&](float x, float y, const String &t, float size = 13.5f) {
+    /* the OB-6's pinstripes: thin lines across, here cyan; a title sits on its line, the line broken round it */
+    auto hline = [&](float x0, float x1, float y, float a = 0.85f) {
+        g.setColour(cy.withAlpha(a));
+        g.fillRect(Rectangle<float>(x0, y - 0.6f, x1 - x0, 1.2f));
+    };
+    auto title = [&](float x0, float x1, float y, const String &t, float size = 13.0f) {
+        auto f = font(Face::title, size).withExtraKerningFactor(0.08f);
+        float tw = textWidth(f, t), cx = (x0 + x1) * 0.5f;
+        hline(x0, cx - tw * 0.5f - 9.0f, y);
+        hline(cx + tw * 0.5f + 9.0f, x1, y);
         g.setColour(col::legend);
-        g.setFont(font(Face::title, size).withExtraKerningFactor(0.06f));
-        g.drawText(t, C(x, y, 300.0f, 18.0f), Justification::centred, false);
+        g.setFont(f);
+        g.drawText(t, C(cx, y, tw + 20.0f, size + 6.0f), Justification::centred, false);
     };
     auto vline = [&](float x, float y0, float y1) {
-        g.setColour(col::line.withAlpha(0.85f));
-        g.fillRect(Rectangle<float>(x - 0.7f, y0, 1.4f, y1 - y0));
+        g.setColour(cy.withAlpha(0.55f));
+        g.fillRect(Rectangle<float>(x - 0.6f, y0, 1.2f, y1 - y0));
     };
-    auto side = [&](float x, float y, const String &t) {   /* a row's name, turned on its side */
-        Graphics::ScopedSaveState ss(g);
-        g.addTransform(AffineTransform::rotation(-MathConstants<float>::halfPi, x, y));
-        drawLegend(g, t, C(x, y, 90.0f, 16.0f), 11.5f);
-    };
+    /* the stripes between the rows (the OB-6's long lines), and the blocks' borders */
+    for (float y : {442.0f, 448.0f})
+        hline(52.0f, (float)W - 52.0f, y, 0.75f);
+    for (float y : {594.0f, 600.0f})
+        hline(52.0f, (float)W - 52.0f, y, 0.6f);
+    hline(52.0f, 616.0f, 184.0f, 0.5f);
+    vline(620.0f, 14.0f, 438.0f);
+    hline(626.0f, (float)W - 52.0f, 148.0f, 0.75f);
+    hline(626.0f, (float)W - 52.0f, 154.0f, 0.75f);
 
-    /* the plates */
-    const float py0 = 18.0f, py1 = 270.0f;
-    drawPlate(g, Rectangle<float>(52.0f, py0, 572.0f, py1 - py0), 16.0f, sc);
-    drawPlate(g, Rectangle<float>(632.0f, py0, 198.0f, py1 - py0), 12.0f, sc);
-    drawPlate(g, Rectangle<float>(838.0f, py0, 316.0f, py1 - py0), 12.0f, sc);
-    drawPlate(g, Rectangle<float>(1162.0f, py0, 746.0f, py1 - py0), 16.0f, sc);
-    drawWide(g, "OSCILLATORS", Rectangle<float>(188.0f, 242.0f, 300.0f, 24.0f), 21.0f, 1.18f);
-    drawWide(g, "MIXER", Rectangle<float>(632.0f, 242.0f, 198.0f, 24.0f), 21.0f);
-    drawWide(g, "FILTER", Rectangle<float>(940.0f, 242.0f, 120.0f, 24.0f), 21.0f);
-    drawWide(g, "ENVELOPES", Rectangle<float>(1385.0f, 242.0f, 300.0f, 24.0f), 21.0f);
-    /* OSCILLATORS */
-    side(74.0f, T1, "VCO 1");
-    side(74.0f, T2, "VCO 2");
-    for (int o = 0; o < 2; o++) {
-        float y = o ? T2 : T1;
-        under(OSCX[0], y, "FREQUENCY");
-        small(OSCX[0], y - 41.0f, "0", 9.5f);
-        under(OSCX[2], y, "SHAPE");
-        under(OSCX[3], y, "PULSE WIDTH");
-        g.setColour(col::legend);
-        if (o) {
-            drawWaveIcon(g, Rectangle<float>(OSCX[2] - 40.0f, y + 14.0f, 13.0f, 8.0f), 0, 1.1f);
-            drawWaveIcon(g, Rectangle<float>(OSCX[2] - 6.5f, y - 48.0f, 13.0f, 8.0f), 1, 1.1f);
-        } else
-            drawWaveIcon(g, Rectangle<float>(OSCX[2] - 40.0f, y + 14.0f, 13.0f, 8.0f), 1, 1.1f);
-        drawWaveIcon(g, Rectangle<float>(OSCX[2] + 27.0f, y + 14.0f, 13.0f, 8.0f), 6, 1.1f);
-        small(OSCX[3], y - 41.0f, "50%", 8.5f);
+    /* MODULATION */
+    title(52.0f, 616.0f, 24.0f, "MODULATION", 14.0f);
+    title(56.0f, 200.0f, 50.0f, "AFTERTOUCH", 10.5f);
+    title(206.0f, 366.0f, 50.0f, "X-MOD", 10.5f);
+    title(388.0f, 612.0f, 50.0f, "LFO", 10.5f);
+    for (float x : {203.0f, 383.0f})
+        vline(x, 44.0f, 438.0f);
+    underK(128, MK, "AMOUNT");
+    small(128, MK - 41.0f, "0", 9.0f);
+    underB(AT[0], MB1, "VCO 1"); underB(AT[1], MB1, "VCO 2");
+    underB(AT[0], MB2, "LFO AMT"); underB(AT[1], MB2, "LOUDNESS");
+    underB(AT[0], MB3, "FILTR FREQ"); underB(AT[1], MB3, "FILTR MODE");
+    underK(XM[0], MK, "FILTER ENV"); underK(XM[1], MK, "VCO 2");
+    small(XM[0], MK - 41.0f, "0", 9.0f); small(XM[1], MK - 41.0f, "0", 9.0f);
+    underB(XM[0], MB1, "VCO 1"); underB(XM[1], MB1, "SHAPE 1");
+    underB(XM[0], MB2, "PW 1"); underB(XM[1], MB2, "NORM-BP");
+    underB(XM[0], MB3, "FILTR FREQ"); underB(XM[1], MB3, "FILTR MODE");
+    underK(LF[0], MK, "FREQUENCY");
+    underK(LF[1], MK, "SHAPE");
+    {
+        static const char *const SH[NLFOSHAPE] = {"SINE", "SAWTOOTH", "REV SAW", "SQUARE", "RANDOM"};
+        for (int i = 0; i < NLFOSHAPE; i++)
+            small(555.0f, MK - 28.0f + 13.0f * (float)i, SH[i], 8.0f, Justification::centredLeft);
     }
-    under(OSCX[1], T2, "DETUNE");
-    small(OSCX[1], T2 - 41.0f, "0", 9.5f);
-    underB(OSCX[4], T1 + 15, "SYNC");
-    underB(OSCX[4], T2 + 15, "LOW FREQ");
-    underB(OSCX[5], T2 + 15, "KEYBOARD");
-    /* MIXER */
-    under(MIXX[0], T1, "VCO 1");
-    under(MIXX[1], T1, "VCO 2");
-    under(MIXX[0], T2, "SUB OCTAVE");
-    under(MIXX[1], T2, "NOISE");
-    /* FILTER */
-    under(FRX, T1, "RESONANCE");
-    under(FRX, T2, "MODE");
-    small(FRX - 33.0f, T2 + 26.0f, "LP", 8.5f);
-    small(FRX, T2 - 41.0f, "NOTCH", 8.5f);
-    small(FRX + 33.0f, T2 + 26.0f, "HP", 8.5f);
-    under(FCX, (T1 + T2) * 0.5f, "FREQUENCY", 70.0f, 11.5f);
-    underB(FBX, T1 + 15, "BP");
-    underB(FBX, T2 + 15, "TRACK");
-    small(FBX - 14.0f, T2 - 36.0f, "HALF", 8.0f);
-    small(FBX + 14.0f, T2 - 36.0f, "FULL", 8.0f);
-    /* ENVELOPES */
-    side(1190.0f, T1, "FILTER");
-    side(1190.0f, T2, "LOUDNESS");
+    underB(LF[0], MB1 - 6, "LFO SYNC");
+    underK(LF[2] - 22.0f, MB1 - 12, "INITIAL AMT");
+    underB(LF[0], MB2, "VCO 1"); underB(LF[1], MB2, "VCO 2"); underB(LF[2], MB2, "PULSE WIDTH", 8.5f);
+    small(LF[2] - 9.0f, MB2 - 29.0f, "1", 8.0f); small(LF[2] + 9.0f, MB2 - 29.0f, "2", 8.0f);
+    underB(LF[0], MB3, "AMP"); underB(LF[1], MB3, "FILTR FREQ"); underB(LF[2], MB3, "FILTR MODE");
+
+    /* CLOCK, ARPEGGIATOR, SEQUENCER, EFFECTS */
+    title(626.0f, 984.0f, 24.0f, "CLOCK", 12.0f);
+    title(990.0f, 1252.0f, 24.0f, "ARPEGGIATOR", 12.0f);
+    title(1258.0f, 1366.0f, 24.0f, "SEQUENCER", 12.0f);
+    title(1372.0f, (float)W - 52.0f, 24.0f, "EFFECTS", 12.0f);
+    for (float x : {987.0f, 1255.0f, 1369.0f})
+        vline(x, 38.0f, 144.0f);
+    underB(CLX[0], TOPK, "TAP TEMPO");
+    underK(CLX[1], TOPK, "BPM");
+    underK(CLX[3], TOPK, "VALUE");
+    {
+        static const char *const DV[NDIVIDE] = {"HALF", "QTR", "8TH", "8TH D", "8TH S", "8TH T", "16TH", "16TH S", "16TH T", "32ND"};
+        for (int i = 0; i < 5; i++) {
+            small(912.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i], 7.5f, Justification::centredLeft);
+            small(956.0f, TOPK - 30.0f + 13.0f * (float)i, DV[i + 5], 7.5f, Justification::centredLeft);
+        }
+        static const char *const AM[NARPMODE] = {"UP", "DOWN", "UP/DOWN", "RANDOM", "ASSIGN"};
+        for (int i = 0; i < NARPMODE; i++)
+            small(1204.0f, TOPK - 30.0f + 13.0f * (float)i, AM[i], 7.5f, Justification::centredLeft);
+    }
+    underB(ARX[0], TOPK, "ON/OFF");
+    underK(ARX[1], TOPK, "OCTAVES");
+    underK(ARX[2], TOPK, "MODE");
+    underB(SQX[0], TOPK, "RECORD");
+    underB(SQX[1], TOPK, "PLAY");
+    underB(FXX[0], TOPK, "ON/OFF");
+    underB(FXX[1], TOPK, "EFFECT");
+    small(FXX[1] - 10.0f, TOPK - 34.0f, "A", 8.5f);
+    small(FXX[1] + 10.0f, TOPK - 34.0f, "B", 8.5f);
+    underK(FXX[2], TOPK, "TYPE");
+    underK(FXX[4], TOPK, "MIX");
+    underB(FXX[5], TOPK, "CLK SYNC");
+    underK(FXX[7], TOPK - 2.0f, "1");
+    underK(FX2, TOPK - 2.0f, "2");
+
+    /* OSCILLATORS, MIXER, FILTER, ENVELOPES, OUTPUT */
+    title(626.0f, 1044.0f, 176.0f, "OSCILLATORS", 13.0f);
+    title(1050.0f, 1222.0f, 176.0f, "MIXER", 13.0f);
+    title(1228.0f, 1434.0f, 176.0f, "FILTER", 13.0f);
+    title(1440.0f, 1830.0f, 176.0f, "ENVELOPES", 13.0f);
+    title(1836.0f, (float)W - 52.0f, 176.0f, "OUTPUT", 13.0f);
+    for (float x : {1047.0f, 1225.0f, 1437.0f, 1833.0f})
+        vline(x, 166.0f, 438.0f);
+    small(712.0f, 199.0f, "VCO 1", 9.5f);
+    small(920.0f, 199.0f, "VCO 2", 9.5f);
+    vline(796.0f, 194.0f, 434.0f);
+    underK(V1[0], LO1, "FREQUENCY"); small(V1[0], LO1 - 41.0f, "0", 9.0f);
+    underB(V1[1], LO1, "SYNC");
+    underK(V1[1], LO2, "PULSE WIDTH");
+    underK(V2[0], LO1, "FREQUENCY"); small(V2[0], LO1 - 41.0f, "0", 9.0f);
+    underK(V2[1], LO1, "DETUNE"); small(V2[1], LO1 - 41.0f, "0", 9.0f);
+    underB(V2[2], LO1, "LOW FREQ");
+    underK(V2[1], LO2, "PULSE WIDTH");
+    underB(V2[2], LO2, "KEYBOARD");
+    g.setColour(col::legend);
+    drawWaveIcon(g, Rectangle<float>(V1[0] - 41.0f, LO2 + 22.0f, 13.0f, 8.0f), 1, 1.1f);
+    drawWaveIcon(g, Rectangle<float>(V1[0] + 28.0f, LO2 + 22.0f, 13.0f, 8.0f), 6, 1.1f);
+    drawWaveIcon(g, Rectangle<float>(V2[0] - 41.0f, LO2 + 22.0f, 13.0f, 8.0f), 0, 1.1f);
+    drawWaveIcon(g, Rectangle<float>(V2[0] - 6.5f, LO2 - 48.0f, 13.0f, 8.0f), 1, 1.1f);
+    drawWaveIcon(g, Rectangle<float>(V2[0] + 28.0f, LO2 + 22.0f, 13.0f, 8.0f), 6, 1.1f);
+    small(V1[1], LO2 - 41.0f, "50%", 8.0f);
+    small(V2[1], LO2 - 41.0f, "50%", 8.0f);
+    underK(MX[0], LO1, "VCO 1"); underK(MX[1], LO1, "VCO 2");
+    underK(MX[0], LO2, "SUB OCTAVE"); underK(MX[1], LO2, "NOISE");
+    underK(FL[0], LO1, "FREQUENCY");
+    underK(FL[2] - 22.0f, LO1, "RESONANCE");
+    underK(FL[0], LO2, "MODE");
+    small(FL[0] - 30.0f, LO2 + 27.0f, "LP", 8.0f);
+    small(FL[0], LO2 - 41.0f, "NOTCH", 8.0f);
+    small(FL[0] + 31.0f, LO2 + 27.0f, "HP", 8.0f);
+    underB(FL[1], LO2, "BP");
+    underB(FL[2], LO2, "TRACK");
+    small(FL[2] - 14.0f, LO2 - 30.0f, "HALF", 7.5f);
+    small(FL[2] + 15.0f, LO2 - 30.0f, "FULL", 7.5f);
+    small((EV[0] + EV[5]) * 0.5f, 199.0f, "FILTER ENVELOPE", 9.5f);
+    small((EV[0] + EV[5]) * 0.5f, 432.0f, "LOUDNESS ENVELOPE", 9.5f);
     {
         const char *nm[5] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "AMOUNT"};
         for (int i = 0; i < 5; i++) {
-            under(ENVX[i], T1, nm[i]);
-            under(ENVX[i], T2, nm[i]);
+            underK(EV[i], LO1, nm[i]);
+            underK(EV[i], LO2, nm[i]);
         }
-        small(ENVX[4], T1 - 41.0f, "0", 9.5f);
-        underB(ENV_VEL, T1 + 15, "VELOCITY");
-        underB(ENV_VEL, T2 + 15, "VELOCITY");
+        small(EV[4], LO1 - 41.0f, "0", 9.0f);
+        underB(EV[5], LO1, "VELOCITY");
+        underB(EV[5], LO2, "VELOCITY");
     }
+    underK(OUTX[0], LO1, "PAN SPREAD", 9.5f);
+    underK(OUTX[1], LO1, "PRGM VOL", 9.5f);
+    underK(OUTX[0], LO2, "MASTER VOLUME", 9.5f);
+    underB(OUTX[1], LO2, "VOICES");
+    small(OUTX[1] - 10.0f, LO2 - 30.0f, "6", 8.0f);
+    small(OUTX[1] + 10.0f, LO2 - 30.0f, "12", 8.0f);
 
-    /* the middle band's dividers and titles */
-    for (float x : {496.0f, 808.0f, 1116.0f, 1418.0f})
-        vline(x, 292.0f, 548.0f);
-    title(274, 304, "LFO");
-    title(652, 304, "X-MOD");
-    title(1162, 304, "CLOCK");
-    title(1268, 304, "ARPEGGIATOR");
-    title(1386, 304, "SEQ");
-    title(1663, 304, "EFFECTS");
-    /* LFO */
-    under(LFOK, R1, "FREQUENCY");
-    under(LFOK, R2, "INITIAL AMT");
-    underB(LFOB, R1 + 15, "SHAPE");
-    underB(LFOB, R2 + 15, "SYNC");
-    g.setColour(col::legend);
+    /* the bottom strip */
     {
-        const int icon[NLFOSHAPE] = {5, 1, 2, 3, 4};
-        for (int i = 0; i < NLFOSHAPE; i++)
-            drawWaveIcon(g, Rectangle<float>(230.0f, R1 - 38.5f + 17.0f * (float)i, 20.0f, 9.0f), icon[i], 1.2f);
-    }
-    underB(LFOD[0], R1 + 15, "VCO 1");
-    underB(LFOD[1], R1 + 15, "VCO 2");
-    underB(LFOD[2], R1 + 15, "PULSE WIDTH", LS - 1.5f);
-    small(LFOD[2] - 12.0f, R1 - 33.0f, "1", 8.5f);
-    small(LFOD[2] + 12.0f, R1 - 33.0f, "2", 8.5f);
-    underB(LFOD[0], R2 + 15, "AMP");
-    underB(LFOD[1], R2 + 15, "FILTR FREQ", LS - 1.5f);
-    underB(LFOD[2], R2 + 15, "FILTR MODE", LS - 1.5f);
-    /* X-MOD */
-    under(XMK, R1, "FILTER ENV");
-    under(XMK, R2, "VCO 2");
-    small(XMK, R1 - 41.0f, "0", 9.5f);
-    small(XMK, R2 - 41.0f, "0", 9.5f);
-    underB(XMD[0], R1 + 15, "VCO 1");
-    underB(XMD[1], R1 + 15, "SHAPE 1");
-    underB(XMD[2], R1 + 15, "PW 1");
-    underB(XMD[0], R2 + 15, "FILTR FREQ", LS - 1.5f);
-    underB(XMD[1], R2 + 15, "FILTR MODE", LS - 1.5f);
-    underB(XMD[2], R2 + 15, "NORM-BP", LS - 1.5f);
-    /* the display: its frame, its buttons' names */
-    {
-        auto o = Rectangle<float>(OLX, OLY, OLW, OLH).expanded(5.0f);
-        g.setColour(Colour(0xff111214));
-        g.fillRoundedRectangle(o, 4.0f);
-        g.setColour(Colours::black);
-        g.drawRoundedRectangle(o, 4.0f, 1.2f);
-        g.setColour(Colours::white.withAlpha(0.08f));
-        g.drawLine(o.getX() + 4.0f, o.getBottom() + 0.6f, o.getRight() - 4.0f, o.getBottom() + 0.6f, 1.0f);
-    }
-    small(OLX + OLW * 0.5f, 306.0f, "<  program  >", 10.0f);
-    underB(PBL, R1 - 22, "globals");
-    underB(PBL, R1 + 46, "program");
-    underB(PBL, R2 + 32, "phone");
-    underB(PBR, R1 - 22, "compare");
-    underB(PBR, R1 + 46, "write");
-    underB(PBR, R2 + 32, "MPE");
-    under(SELX, R2 + 20, "select", 31.0f);
-    under(VALX, R2 + 20, "value", 31.0f);
-    /* CLOCK, ARPEGGIATOR, SEQ */
-    under(CKX, R1, "BPM");
-    underB(CKX, R2 + 15, "TAP TEMPO");
-    underB(ARX, R1 + 15, "ON/OFF");
-    under(ARX, R2, "MODE");
-    under(OCX, R1, "OCTAVES");
-    for (int i = 0; i < 3; i++)
-        small(OCX - 54.0f, R1 - 26.0f + 17.0f * (float)i, String(3 - i), 9.0f);
-    under(OCX, R2, "VALUE");
-    underB(SQX, R1 + 15, "RECORD");
-    underB(SQX, R2 + 15, "PLAY");
-    /* EFFECTS */
-    for (int r = 0; r < 2; r++) {
-        float y = r ? R2 : R1;
-        drawLegend(g, r ? "B" : "A", C(1436.0f, y, 20.0f, 20.0f), 15.0f);
-        under(FXX[0], y, "TYPE");
-        under(FXX[1], y, "MIX");
-        small(FXX[1] - 30.0f, y + 26.0f, "dry", 8.5f);
-        small(FXX[1] + 31.0f, y + 26.0f, "wet", 8.5f);
-        under(FXX[2], y, "1");
-        under(FXX[3], y, "2");
-        underB(FXX[4], y + 15, "CLK SYNC", LS - 1.5f);
-    }
-    underB(FXX[5], R1 + 15, "ON/OFF");
-    under(FXX[5], R2, "DISTORTION");
-    /* the bottom row */
-    {
-        underB(96, BOT - 3, "PORTAMENTO", LS - 1.5f);
-        underS(164, BOT - 8, "RATE");
-        underB(246, BOT - 3, "UNISON");
-        underS(314, BOT - 8, "DETUNE");
-        underB(396, BOT - 3, "HOLD");
-        underB(464, BOT - 3, "VINTAGE");
         static const char *const TP[5] = {"-2", "-1", "0", "+1", "+2"};
         for (int i = 0; i < 5; i++)
-            small(574.0f + 13.0f * (float)i, BOT - 20.0f, TP[i], 8.0f);
-        underB(540, BOT - 3, "down");
-        underB(660, BOT - 3, "up");
-        drawLegend(g, "TRANSPOSE", C(600.0f, BOT + 42.0f, 100.0f, 13.0f), 10.0f);
-        underB(726, BOT - 3, "-2 oct");
-        underB(790, BOT - 3, "-1 oct");
-        drawLegend(g, "LOW SPLIT", C(758.0f, BOT + 42.0f, 100.0f, 13.0f), 10.0f);
-        g.setColour(col::line);
-        g.drawLine(714.0f, BOT + 33.0f, 804.0f, BOT + 33.0f, 1.0f);
-        g.drawLine(526.0f, BOT + 33.0f, 674.0f, BOT + 33.0f, 1.0f);
-        /* BANK, in its outline, and the line along the numbers to PROGRAM SELECT */
-        auto bb = C(866.0f, BOT + PNUM, 54.0f, 17.0f);
-        g.drawRoundedRectangle(bb, 8.5f, 1.2f);
-        drawLegend(g, "BANK", bb, 10.0f);
-        for (int i = 0; i < 10; i++) {
-            auto cc = C(progX(i), BOT + PNUM, 17.0f, 17.0f);
-            g.setColour(col::line);
-            g.drawEllipse(cc, 1.2f);
-            drawLegend(g, String(i), cc, 9.5f);
-            if (i < 9)
-                g.drawLine(cc.getRight(), cc.getCentreY(), progX(i + 1) - 8.5f, cc.getCentreY(), 1.2f);
+            small(109.0f + 12.5f * (float)i, BR - 13.0f, TP[i], 7.5f);
+        label(133.0f, BR + 22.0f, "TRANSPOSE", 9.5f);
+        underB(262, BR, "WHL RANGE");
+        underB(330, BR, "HOLD");
+        label(398.0f, BR + 29.0f, "RATE", 9.5f);
+        underB(470, BR, "PORTAMENTO", 9.0f);
+        underB(548, BR, "KEY MODE");
+        label(620.0f, BR + 29.0f, "DETUNE", 9.5f);
+        underB(690, BR, "UNISON");
+        underB(756, BR, "VINTAGE");
+        underB(822, BR, "-2 OCT");
+        underB(880, BR, "-1 OCT");
+        hline(806.0f, 896.0f, BR + 37.0f, 0.6f);
+        label(851.0f, BR + 47.0f, "LOW SPLIT", 9.0f);
+        underB(950, BR, "BANK");
+        label(1018.0f, BR + 32.0f, "BANK PROGRAM", 9.0f);
+        underB(1086, BR, "TENS");
+        for (int i = 0; i < 10; i++)
+            label(progX(i), BR + 29.0f, String(i), 10.0f);
+        underB(1582, BR, "WRITE");
+        underB(1640, BR, "GLOBALS");
+        underB(1700, BR, "PROGRAM");
+        {   /* the display's bezel */
+            auto o = Rectangle<float>(OLX, OLY, OLW, OLH).expanded(5.0f);
+            g.setColour(Colour(0xff0e0f11));
+            g.fillRoundedRectangle(o, 4.0f);
+            g.setColour(Colours::black);
+            g.drawRoundedRectangle(o, 4.0f, 1.2f);
+            g.setColour(Colours::white.withAlpha(0.08f));
+            g.drawLine(o.getX() + 4.0f, o.getBottom() + 0.6f, o.getRight() - 4.0f, o.getBottom() + 0.6f, 1.0f);
         }
-        float xl = progX(0) - 12.0f, xr = progX(9) + 12.0f, xm = (xl + xr) * 0.5f;
-        g.setColour(col::line);
-        g.drawLine(xl, BOT + 42.0f, xm - 80.0f, BOT + 42.0f, 1.2f);
-        g.drawLine(xm + 80.0f, BOT + 42.0f, xr, BOT + 42.0f, 1.2f);
-        drawLegend(g, "PROGRAM SELECT", Rectangle<float>(xm - 75.0f, BOT + 35.0f, 150.0f, 14.0f), 10.0f);
-        underB(1490, BOT - 3, "FACTORY");
-        underS(1566, BOT - 8, "PAN SPREAD");
-        underS(1640, BOT - 8, "VOLUME");
-        underB(1716, BOT - 3, "VOICES");
-        small(1764, BOT - 16.0f, "6", 9.5f, Justification::centredLeft);
-        small(1764, BOT + 2.0f, "12", 9.5f, Justification::centredLeft);
-        underB(1830, BOT - 3, "HOST SYNC");
+        small(1950.0f, BR - 1.0f, "SELECT", 7.5f);
+        small(1950.0f, BR + 55.0f, "VALUE", 7.5f);
     }
-    /* a few years of use over it all (worn round the knobs played most) */
-    drawWear(g, face, 1.0f / sc, {Point<float>(FCX, (T1 + T2) * 0.5f), Point<float>(FRX, T1), Point<float>(1640.0f, BOT - 8.0f),
-                                  Point<float>(VALX, R2 + 20.0f), Point<float>(FXX[1], R2), Point<float>(ENVX[0], T2)});
+
+    /* a few years of use (worn round the knobs played most), dust only between the parts; then the knobs and buttons
+     * rendered with their shadows on the coat (PROBLEM 6's), each a little different */
+    std::vector<Rectangle<float>> keepOut;
+    std::vector<Point<float>> played;
+    for (auto *c : getChildren())
+        if (c->isVisible()) {
+            keepOut.push_back(c->getBounds().toFloat());
+            if (auto *kn = dynamic_cast<Knob *>(c))
+                if (kn->getWidth() >= (int)KD - 1 && played.size() < 8 && (c->getX() * 7 + c->getY()) % 5 == 0)
+                    played.push_back(c->getBounds().toFloat().getCentre());
+        }
+    rvart::wear(g, face, 1.0f / jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);
+    int seed = 1;
+    for (auto *c : getChildren()) {
+        if (!c->isVisible())
+            continue;
+        auto o = c->getBounds().toFloat().getTopLeft();
+        if (auto *kn = dynamic_cast<Knob *>(c)) {
+            if (kn->scaled())
+                p6p::drawKnobScale(g, kn->getLocalBounds().toFloat() + o, -2.36f, 2.36f, kn->bipolarNow());
+            rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK);
+        } else if (auto *b = dynamic_cast<Btn *>(c)) {
+            if (!b->key)
+                rvart::buttonBody(g, b->cap() + o, 1, false, seed++);
+        }
+    }
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -1703,7 +1749,7 @@ ObmEditor::ObmEditor(ObmProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
         welcome::Card::Info wi;
         wi.plugin = "OBERBUERGERMEISTER";
         wi.title = "OBERBÜRGERMEISTER";
-        wi.glow = f5ui::col::red;
+        wi.glow = f5ui::col::cyan;
         for (int i = 1; i < f5::NFACTORY && i <= 3; i++)
             wi.signature.add(juce::String(f5::FACTORY[i].name).fromFirstOccurrenceOf("SIG ", false, false));
         welcomeCard = std::make_unique<welcome::Card>(wi);
@@ -1734,20 +1780,19 @@ void ObmEditor::resized()
 std::vector<szoom::Section> ObmPanel::zoomSections()
 {
     std::vector<szoom::Section> v;
-    auto tab = [](float cx, float y, const char *t, float size) {
-        auto f = font(Face::title, size).withExtraKerningFactor(0.06f);
-        float tw = textWidth(f, t);
-        return juce::Rectangle<float>(cx - tw * 0.5f - 3.0f, y - 9.0f, tw + 20.0f, 18.0f);
+    auto tab = [](float x0, float x1, float y, const char *t, float size) {
+        auto f = font(Face::title, size).withExtraKerningFactor(0.08f);
+        float tw = textWidth(f, t), cx = (x0 + x1) * 0.5f;
+        return juce::Rectangle<float>(cx - tw * 0.5f - 4.0f, y - 9.0f, tw + 22.0f, 18.0f);
     };
-    /* the plates: their names along the bottom */
-    v.push_back({{52, 18, 572, 252}, {263, 242, 160, 24}});      /* OSCILLATORS */
-    v.push_back({{632, 18, 198, 252}, {686, 242, 92, 24}});      /* MIXER */
-    v.push_back({{838, 18, 316, 252}, {955, 242, 94, 24}});      /* FILTER */
-    v.push_back({{1162, 18, 746, 252}, {1460, 242, 152, 24}});   /* ENVELOPES */
-    /* the middle band: between its dividers, each name above */
-    v.push_back({{52, 290, 444, 260}, tab(274, 304, "LFO", 13.5f)});
-    v.push_back({{496, 290, 312, 260}, tab(652, 304, "X-MOD", 13.5f)});
-    v.push_back({{1116, 290, 302, 260}, tab(1262, 304, "ARPEGGIATOR", 13.5f)});
-    v.push_back({{1418, 290, 490, 260}, tab(1663, 304, "EFFECTS", 13.5f)});
+    v.push_back({{52, 14, 566, 428}, tab(52, 616, 24, "MODULATION", 14.0f)});
+    v.push_back({{626, 14, 358, 132}, tab(626, 984, 24, "CLOCK", 12.0f)});
+    v.push_back({{990, 14, 262, 132}, tab(990, 1252, 24, "ARPEGGIATOR", 12.0f)});
+    v.push_back({{1372, 14, 596, 132}, tab(1372, 1968, 24, "EFFECTS", 12.0f)});
+    v.push_back({{626, 164, 418, 276}, tab(626, 1044, 176, "OSCILLATORS", 13.0f)});
+    v.push_back({{1050, 164, 172, 276}, tab(1050, 1222, 176, "MIXER", 13.0f)});
+    v.push_back({{1228, 164, 206, 276}, tab(1228, 1434, 176, "FILTER", 13.0f)});
+    v.push_back({{1440, 164, 390, 276}, tab(1440, 1830, 176, "ENVELOPES", 13.0f)});
+    v.push_back({{1836, 164, 132, 276}, tab(1836, 1968, 176, "OUTPUT", 13.0f)});
     return v;
 }

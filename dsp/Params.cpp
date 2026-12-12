@@ -13,7 +13,6 @@ static const char *const GLIDEMODE[] = {"Fixed Rate", "Fixed Rate A", "Fixed Tim
 static const char *const KEYMODE[] = {"Low", "High", "Last"};
 static const char *const ARPMODE[] = {"Up", "Down", "Up+Down", "Random", "Assign"};
 static const char *const TRACK[] = {"Off", "Half", "Full"};
-static const char *const ATDEST[] = {"Filter", "LFO Amount", "Loudness"};
 const char *const FXTYPE_NAME[NFXTYPE] = {"Off",       "BBD Delay",  "Digital Delay", "Chorus",     "Flanger 1",
                                           "Flanger 2", "Phaser 1",   "Phaser 2",      "Phaser 3",   "Ring Mod",
                                           "Hall",      "Room",       "Plate",         "Spring"};
@@ -120,7 +119,12 @@ const ParamDef PARAMS[NPARAM] = {
     N("spread", "Pan Spread", 0, 127, 0),
     N("pb_range", "Pitch Bend Range", 0, 12, 2),
     S("at_amt", "Aftertouch Amount", -127, 127, 0),
-    C("at_dest", "Aftertouch Dest", NATDEST, AT_FILTER, ATDEST),
+    B("at_vco1", "Aftertouch > VCO 1", 0),
+    B("at_vco2", "Aftertouch > VCO 2", 0),
+    B("at_lfo", "Aftertouch > LFO Amt", 0),
+    B("at_amp", "Aftertouch > Loudness", 0),
+    B("at_ffreq", "Aftertouch > Filter Freq", 1),
+    B("at_fmode", "Aftertouch > Filter Mode", 0),
     B("split1", "Low Split -1 Oct", 0),
     B("split2", "Low Split -2 Oct", 0),
     {"split_point", "Low Split Point", 0, 127, 60, K_NOTE, nullptr},

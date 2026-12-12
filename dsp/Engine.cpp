@@ -130,6 +130,7 @@ void Engine::prepare(double sampleRate)
     od.prepare(sr);
     fxA.prepare(sr);
     fxB.prepare(sr);
+    finish.prepare(sr);
     dcK = 1.0f - 2.0f * PI * 8.0f / sr;
     warmK = 1.0f - std::exp(-2.0f * PI * 120.0f / sr);
     hfK = 1.0f - std::exp(-2.0f * PI * 5000.0f / sr);
@@ -625,6 +626,7 @@ void Engine::panic()
     od.clear();
     fxA.clear();
     fxB.clear();
+    finish.clear();
     playing = false;
     prog.p[P_SEQ_PLAY] = 0;
     std::memset(splitMap, 0xFF, sizeof splitMap);
@@ -635,8 +637,10 @@ void Engine::host(bool playing_, double ppq, double bpm, bool sync)
     hostSync = sync;
     if (bpm > 10.0)
         hostBpm = bpm;
-    if (playing_ && !hostPlaying)
+    if (playing_ && !hostPlaying) {
         stepIdx = -1;
+        pStep = -1;                              /* (the sequencer starts with the DAW's play, from its first step) */
+    }
     hostPlaying = playing_;
     hostPpq = ppq;
     if (sync && playing_)
@@ -656,7 +660,7 @@ void Engine::seqPlay(bool on)
             rec = false;
             recHeld = 0;
         }
-        if (!(hostSync && hostPlaying)) {
+        if (!hostSync) {                         /* (host sync: it waits for the DAW's play) */
             pos = 0.0;
             stepIdx = 0;
             stepHigh = true;
@@ -750,8 +754,15 @@ void Engine::clockChunk()
         stepHigh = true;
         if (arp)
             arpStep();
-        if (playing)
+        /* HOST SYNC with the DAW stopped: the sequencer waits (silent) and starts with the DAW's play */
+        if (playing && !(hostSync && !hostPlaying))
             seqStepNext();
+        else if (playing)
+            for (int k = 0; k < SEQ_NOTES; k++)
+                if (sounding[k]) {
+                    stopNote(K_SEQ + k);
+                    sounding[k] = 0;
+                }
     } else if (stepHigh && x - (double)s >= 0.5) {
         stepHigh = false;
         /* the gate's second half: the arp's note let go, the sequencer's (unless the next step is a tie) */
@@ -901,7 +912,7 @@ void Engine::envChunk(Env &e, int ei, const Voice &v, float *tgt, float *k, int 
     *mode = 0;
     float dt = (float)CH / sr;
     /* VINTAGE (Rev 4 mode): each voice's envelopes a little faster or slower, more as DETUNE turns */
-    float tsc = 1.0f + (P[P_VINTAGE_MODE] ? v.vt[3] * (0.06f + 0.22f * (float)P[P_VINTAGE] / 127.0f) : 0.0f);
+    float tsc = (1.0f + (P[P_VINTAGE_MODE] ? v.vt[3] * (0.06f + 0.22f * (float)P[P_VINTAGE] / 127.0f) : 0.0f)) * vcm[v.idx].env;
     if (e.st == ES_DELAY) {
         e.dly -= dt;
         if (e.dly <= 0.0f)
@@ -965,14 +976,16 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         if (--v.drn <= 0) {
             v.dt1 = rndF(v.seed);
             v.dt2 = rndF(v.seed);
-            v.drn = (int)((0.25f + 0.5f * (float)(rndU(v.seed) & 1023u) / 1023.0f) / dt);
+            v.drn = (int)((1.5f + 2.5f * (float)(rndU(v.seed) & 1023u) / 1023.0f) / dt);
         }
-        float kd = 1.0f - std::exp(-dt / 0.3f);
+        /* (a slow analogue drift, a new aim every 1.5 to 4 s, followed over about a second: never a jitter -
+            two oscillators jittering together wobble) */
+        float kd = 1.0f - std::exp(-dt / 1.2f);
         v.dr1 += (v.dt1 - v.dr1) * kd;
         v.dr2 += (v.dt2 - v.dr2) * kd;
     }
-    float c1 = slop * (v.dr1 * 14.0f + v.rnd * 3.0f) + 0.4f * v.dr1 + vm * v.vt[0] * (3.0f + 9.0f * slop),
-          c2 = slop * (v.dr2 * 14.0f) + 0.4f * v.dr2 + vm * v.vt[1] * (3.0f + 9.0f * slop);
+    float c1 = slop * (v.dr1 * 11.0f + v.rnd * 3.0f) + 0.4f * v.dr1 + vm * v.vt[0] * (3.0f + 9.0f * slop),
+          c2 = slop * (v.dr2 * 11.0f) + 0.4f * v.dr2 + vm * v.vt[1] * (3.0f + 9.0f * slop);
     /* glide */
     if (v.gr1 > 0.0f)
         v.p1 = v.p1 < v.t1 ? minf(v.p1 + v.gr1 * dt, v.t1) : maxf(v.p1 - v.gr1 * dt, v.t1);
@@ -984,9 +997,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         v.p2 = v.t2;
     float bendS = ctl[0] * (float)P[P_PB_RANGE] + (mpe && v.ch >= 2 ? v.mbend * 48.0f : 0.0f);
     float k2 = P[P_O2_KEY] ? v.p2 : 60.0f;
-    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f) +
+    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet + vcm[v.idx].cents) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f) +
                (P[P_AT_VCO1] ? atA * 12.0f : 0.0f);
-    float n2 = k2 + (float)P[P_O2_FREQ] + (float)P[P_O2_DETUNE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f) * 0.01f +
+    float n2 = k2 + (float)P[P_O2_FREQ] + (float)P[P_O2_DETUNE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f + vcm[v.idx].cents) * 0.01f +
                (P[P_O2_KEY] ? bendS : 0.0f) + (P[P_LFO_VCO2] ? lPitch : 0.0f) + (P[P_AT_VCO2] ? atA * 12.0f : 0.0f);
     /* the rate everything here runs at: HIGH 4x, ECO 2x (each halved from 88.2 kHz up) */
     int os = quality ? 4 : 2;
@@ -1017,11 +1030,11 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     if (P[P_FE_VEL])
         famt *= 0.2f + 0.8f * v.vel;
     const float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
-    float oct0 = (float)P[P_CUTOFF] * (10.0f / 1023.0f) + trk * (v.p1 - 60.0f) / 12.0f +
+    float oct0 = (float)P[P_CUTOFF] * (10.0f / 1023.0f) + vcm[v.idx].cutoff + trk * (v.p1 - 60.0f) / 12.0f +
                  vm * v.vt[2] * (0.08f + 0.25f * slop) + (P[P_LFO_FFREQ] ? lfo * lAmt * 5.0f : 0.0f) +
                  (P[P_AT_FFREQ] ? atA * 4.0f : 0.0f) + (mpe && v.ch >= 2 ? v.mslide * 5.0f : 0.0f);
     float mode = (float)P[P_FMODE] / 127.0f + (P[P_LFO_FMODE] ? 0.5f * lfo * lAmt : 0.0f) + (P[P_AT_FMODE] ? 0.5f * atA : 0.0f);
-    float reso = (float)P[P_RESO] / 127.0f;
+    float reso = clampf((float)P[P_RESO] / 127.0f + vcm[v.idx].reso, 0.0f, 1.0f);
     /* the amplifier: AMOUNT, VELOCITY, the LFO, the pressure; VINTAGE: each voice a touch louder or softer */
     float ampAmt = (float)P[P_AE_AMT] / 127.0f;
     if (P[P_AE_VEL])
@@ -1030,7 +1043,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         ampAmt *= 1.0f - lAmt * lfoU;
     if (P[P_AT_AMP])
         ampAmt *= clampf(1.0f + atA, 0.0f, 1.6f);
-    ampAmt *= 1.0f + vm * v.vt[4] * 0.06f;
+    ampAmt *= (1.0f + vm * v.vt[4] * 0.06f) * vcm[v.idx].level;
     float pgm = P[P_PGM_VOL] <= 0 ? 0.0f : VOICE_GAIN * std::pow((float)P[P_PGM_VOL] * 0.01f, 1.3f);
     if ((v.key == K_UNI || (v.key >= K_ARP && P[P_UNISON])) && uniN > 1)
         pgm *= 1.0f / std::sqrt((float)uniN);    /* (a stack as loud as a fat note, not N notes) */
@@ -1234,6 +1247,10 @@ void Engine::chunk()
         for (int i = 0; i < 6; i++)
             ctl[i] = flushDn(ctl[i] + (in[i] - ctl[i]) * kc);
     }
+    if (P[P_VCM] != vcmAmt) {                    /* VCM: the cards for this amount */
+        vcmAmt = P[P_VCM];
+        swtd_vcm_make(vcm, MAXV, 1, swtd_vcm_seed("oberbuergermeister"), (float)vcmAmt / 100.0f);
+    }
     clockChunk();
     /* the LFO: one for all the voices (random at the top of its range: noise, as the OB-6's hidden sixth shape) */
     {
@@ -1306,6 +1323,14 @@ void Engine::chunk()
     fxA.process(outL, outR, CH);
     fxB.set(on, P[P_FXB_TYPE], (float)P[P_FXB_MIX], (float)P[P_FXB_P1], (float)P[P_FXB_P2], P[P_FXB_SYNC] != 0, bpmCur, th);
     fxB.process(outL, outR, CH);
+    /* FINISH: a hint of a good console, its exciter listening to what is played (a bass, a line, chords) */
+    if (P[P_FINISH]) {
+        int lo = 127;
+        for (int i = 0; i < nKeys; i++)
+            lo = keys[i] < lo ? keys[i] : lo;
+        finish.setContext(nKeys, lo);
+        finish.process(outL, outR, CH);
+    }
     /* hearing protection: nothing broken out (a broken number: silence, the engine from the start), loud shrill highs
        (over about 5 kHz) turned down by themselves, never past -3 dBFS */
     for (int i = 0; i < CH; i++) {

@@ -1,3 +1,4 @@
+#include <vector>
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (OBERBUERGERMEISTER; the parts from PROBLEM 6's classic look) */
 /* PROBLEM 6's pieces, as its classic (OG) panel draws them: the knobs' printed scale, a rendered button's light (cyan
@@ -89,33 +90,81 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
         return (a + (b - a) * fx) * (1.0f - fy) + (c + (d - c) * fx) * fy;
     };
     auto to8 = [](float c) { return (uint8)jlimit(0, 255, (int)(255.0f * std::pow(jlimit(0.0f, 1.0f, c), 1.0f / 2.2f) + 0.5f)); };
+    /* The OB-6's walnut cheek, its top edge seen from above: oiled satin walnut, mid brown (not red), a dense fine grain
+       running its length - many thin dark lines of their own strength, gently wavering, a broader figure of lighter and
+       darker streaks, open pores as short dark dashes. The board's top rounded over at both edges: lit from the lamp's
+       side, its shadow side darker, a soft sheen along the grain. Years of use: hand-polished where it is held (the
+       front), grime in the grain by the panel, a few dents and scratches, dust in the seam. */
+    Random wr(seed * 31 + 5);
+    struct Mark { float u, v, a, b, kind; };
+    std::vector<Mark> marks;
+    for (int i = 0; i < 7; i++)
+        marks.push_back({ wr.nextFloat() * r.getWidth(), wr.nextFloat() * r.getHeight(), 0.6f + wr.nextFloat() * 1.6f,
+                          (wr.nextFloat() - 0.5f) * 1.2f, (float)(i < 3 ? 0 : 1) });   /* (0: a dent, 1: a scratch) */
     {
         Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+        const float W0 = r.getWidth(), H0 = r.getHeight();
         for (int y = 0; y < h; y++) {
             const float v = (float)y / sc;
             for (int x = 0; x < w; x++) {
-                const float u = (float)x / sc, e = right ? u / r.getWidth() : 1.0f - u / r.getWidth();
-                /* the grain: long lines down the cheek, swept into the walnut's arches and flames by a slow warp */
-                float warp = 30.0f * (vn(v * 0.0032f, 3.1f) - 0.5f) + 9.0f * (vn(v * 0.012f, u * 0.03f + 7.0f) - 0.5f)
-                             + 1.2f * (vn(v * 0.08f, u * 0.1f) - 0.5f);
-                float gq = (u + warp) / (3.2f + 3.0f * vn(u * 0.05f + 2.0f, v * 0.004f)) + 0.35f * std::sin(v * 0.009f + (float)seed);
-                float t = gq - std::floor(gq);
-                float late = std::exp(-std::pow((t - 0.78f) / 0.12f, 2.0f));             /* (the dark late wood of each ring) */
-                float figure = vn(u * 0.06f + 11.0f, v * 0.012f);                          /* (the figure: lighter and darker drifts) */
-                float fibre = (vn((u + warp) * 2.5f, v * 0.05f) - 0.5f) * 0.16f;
-                float pore = hsh((int)((u + warp) * 3.0f), (int)(v * 0.07f)) > 0.97f ? 0.84f : 1.0f;   /* (open pores: short dark dashes) */
-                float swirl = vn(u * 0.035f + 4.0f, v * 0.0065f);
-                float k = (0.68f + 0.58f * figure) * (1.0f - 0.48f * late) * (1.0f - 0.35f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre) * pore;
-                float rr = 0.225f * k, gg = 0.100f * k, bb = 0.046f * k;
-                /* oiled satin: a soft sheen down the middle; the inner edge rounded over, catching the lamp, then its shadow */
-                float sheen = 0.018f * std::exp(-std::pow((e - 0.55f) / 0.22f, 2.0f)) * (0.6f + 0.4f * vn(v * 0.01f, 5.0f));
-                float edge = e < 0.10f ? 0.55f + 4.5f * e : 1.0f;
-                float lip = std::exp(-std::pow((e - 0.11f) / 0.025f, 2.0f)) * 0.03f;
-                float outer = e > 0.92f ? 1.0f - (e - 0.92f) * 4.0f : 1.0f;
-                float fall = 0.9f + 0.1f * (1.0f - v / r.getHeight());
-                rr = (rr * edge * outer + sheen + lip) * fall;
-                gg = (gg * edge * outer + sheen * 0.8f + lip * 0.85f) * fall;
-                bb = (bb * edge * outer + sheen * 0.6f + lip * 0.7f) * fall;
+                const float u = (float)x / sc, e = u / W0;              /* (0: left edge, 1: right edge) */
+                const float inner = right ? e : 1.0f - e;               /* (0: by the panel) */
+                float warp = 5.0f * (vn(v * 0.0045f, 3.1f) - 0.5f) + 2.2f * (vn(v * 0.02f, u * 0.04f + 7.0f) - 0.5f)
+                             + 0.5f * (vn(v * 0.09f, u * 0.2f) - 0.5f);
+                float gu = u + warp;
+                /* the fine lines: each its own darkness and width */
+                float q = gu / 1.45f;
+                int li = (int)std::floor(q);
+                float fq = q - (float)li;
+                float st = hsh(li, 17), wd = 0.10f + 0.16f * hsh(li, 29);
+                float line = std::exp(-std::pow((fq - 0.5f) / wd, 2.0f)) * (0.12f + 0.55f * st * st);
+                /* the year rings: broader, softer, every few lines */
+                float q2 = gu / 6.3f + 0.4f * vn(v * 0.003f, 9.0f);
+                float ring = std::exp(-std::pow((q2 - std::floor(q2) - 0.6f) / 0.16f, 2.0f));
+                float figure = vn(gu * 0.07f + 11.0f, v * 0.006f);       /* (lighter and darker streaks) */
+                float fibre = (vn(gu * 3.0f, v * 0.09f) - 0.5f) * 0.10f;
+                float pore = hsh((int)(gu * 2.2f), (int)(v * 0.11f)) > 0.955f ? 0.72f : 1.0f;
+                float k = (0.80f + 0.42f * figure) * (1.0f - 0.38f * line) * (1.0f - 0.20f * ring) * (1.0f + fibre) * pore;
+                /* walnut, satin: mid brown, a touch of olive in the dark lines */
+                float rr = 0.178f * k, gg = 0.086f * k * (1.0f + 0.10f * line), bb = 0.044f * k;
+                /* the profile: rounded over at both edges (radius 18 % of the width) */
+                float ex = 0.0f;
+                if (e < 0.18f) ex = -(1.0f - e / 0.18f);
+                else if (e > 0.82f) ex = (e - 0.82f) / 0.18f;
+                float nx = ex * 0.95f, nz = std::sqrt(jmax(0.05f, 1.0f - nx * nx));
+                float diff = jmax(0.0f, -nx * 0.62f + nz * 0.78f);           /* (the lamp from the left, above) */
+                float lit = 0.30f + 0.85f * diff;
+                /* the satin sheen: along the grain, broken by it; brightest on the rounded edge towards the lamp */
+                float spec = std::pow(jmax(0.0f, -nx * 0.45f + nz * 0.89f), 24.0f) * (0.05f + 0.05f * (1.0f - line))
+                             * (0.7f + 0.6f * vn(v * 0.02f, gu * 0.3f));
+                float edgeSpec = std::exp(-std::pow((e - 0.07f) / 0.04f, 2.0f)) * 0.035f;
+                /* use: polished towards the front (the bottom), grime by the panel */
+                float pol = 0.9f + 0.18f * std::pow(v / H0, 3.0f);
+                float grime = 1.0f - 0.22f * std::exp(-inner / 0.12f) * (0.6f + 0.6f * vn(v * 0.05f, 2.0f));
+                float m = lit * pol * grime;
+                rr = rr * m + spec + edgeSpec; gg = gg * m + spec * 0.92f + edgeSpec * 0.85f; bb = bb * m + spec * 0.85f + edgeSpec * 0.7f;
+                for (auto &mk : marks) {
+                    float du = u - mk.u, dv = v - mk.v;
+                    if (mk.kind == 0) {                                     /* a dent: a dark pit, its lit rim */
+                        float d = std::sqrt(du * du + dv * dv * 0.6f) / mk.a;
+                        if (d < 1.4f) {
+                            float f = d < 1.0f ? 0.72f + 0.2f * d : 1.0f + 0.12f * (1.4f - d);
+                            rr *= f; gg *= f; bb *= f;
+                        }
+                    } else {                                                /* a scratch: lighter, across or along */
+                        float ang = mk.b * 2.0f, al = du * std::cos(ang) + dv * std::sin(ang), ac = -du * std::sin(ang) + dv * std::cos(ang);
+                        if (std::fabs(al) < mk.a * 7.0f && std::fabs(ac) < 0.35f) {
+                            float f = 1.0f + 0.35f * (1.0f - std::fabs(ac) / 0.35f);
+                            rr *= f; gg *= f * 0.98f; bb *= f * 0.95f;
+                        }
+                    }
+                }
+                /* the seam to the panel: a dark gap with dust in it */
+                if (inner < 0.035f) {
+                    float d = inner / 0.035f;
+                    rr *= 0.25f + 0.75f * d; gg *= 0.25f + 0.75f * d; bb *= 0.25f + 0.75f * d;
+                    if (hsh(x, y * 3) > 0.985f) { rr += 0.06f; gg += 0.058f; bb += 0.054f; }
+                }
                 bd.setPixelColour(x, y, Colour(to8(rr), to8(gg), to8(bb)));
             }
         }

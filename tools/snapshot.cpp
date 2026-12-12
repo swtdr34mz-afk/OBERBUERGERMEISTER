@@ -6,6 +6,7 @@
  *   ObmShot out.png [scale] [program] [display page] [line] */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "StudioView.h"
 
 int main(int argc, char **argv)
 {
@@ -90,6 +91,16 @@ int main(int argc, char **argv)
             for (auto &l : pr)
                 std::printf("LAYOUT: %s\n", l.toRawUTF8());
             std::printf("layout check: %d problems\n", pr.size());
+        }
+    if (std::getenv("STUDIO"))                 /* STUDIO=1: the STUDIO view */
+        if (auto *oe = dynamic_cast<ObmEditor *>(ed.get())) {
+            oe->showView(1);
+            for (auto *c : oe->getChildren())
+                if (auto *sv = dynamic_cast<StudioView *>(c)) {
+                    for (auto *k : sv->getChildren())
+                        if (auto *pt = dynamic_cast<StudioView::Part *>(k))
+                            pt->poll();
+                }
         }
     if (std::getenv("MANUAL"))                 /* MANUAL=1: the offline manual open over the panel */
         for (auto *c : ed->getChildren())

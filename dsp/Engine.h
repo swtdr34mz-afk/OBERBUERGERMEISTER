@@ -25,6 +25,10 @@
 #pragma once
 #include "Dsp.h"
 #include "ObFx.h"
+#include "Finish.h"
+#include <cstdint>
+#include <cmath>
+#include "swtd_vcm.h"
 #include "Params.h"
 
 namespace f5
@@ -184,6 +188,9 @@ private:
     float hfL = 0, hfR = 0, hfE = 0, hfK = 0.5f; /* the output's guard against shrill highs */
     int uniN = 1;
     Overdrive od;
+    obfin::Finish finish;                        /* FINISH: the console at the end (EQ, an exciter that listens) */
+    swtd_vcm_card_t vcm[MAXV];                   /* VCM: each voice its card */
+    int vcmAmt = -1;
     ObFx fxA, fxB;
 
     void key(int note, float vel, bool down);

@@ -128,6 +128,8 @@ const ParamDef PARAMS[NPARAM] = {
     B("split1", "Low Split -1 Oct", 0),
     B("split2", "Low Split -2 Oct", 0),
     {"split_point", "Low Split Point", 0, 127, 60, K_NOTE, nullptr},
+    N("vcm", "VCM", 0, 100, 40),
+    B("finish", "Finish", 1),
 };
 
 static const char *const NOTE12[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};

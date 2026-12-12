@@ -5,6 +5,7 @@
  * SEQ, EFFECTS A and B), the keyboard version's TRANSPOSE and LOW SPLIT, VOICES (6 or 12) and HOST SYNC. No keys:
  * played from MIDI. The OLED shows the program, a touched control's value, the PROGRAM and GLOBALS pages. */
 #pragma once
+#include "ui/Render.h"
 #include "TipsText.h"
 #include "ManualText.h"
 #include "PluginProcessor.h"
@@ -12,6 +13,7 @@
 #include "SectionZoom.h"
 #include "Welcome.h"
 
+class StudioView;
 class ObmPanel : public juce::Component, private juce::Timer
 {
 public:
@@ -23,6 +25,7 @@ public:
     ObmProcessor &proc;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
+    std::function<void()> onStudio;              /* STUDIO: the mouse's view */
     /* the layout's own check: every printed line against every control (a knob with its scale, a button's cap, an
        LED, a display), and the controls against each other; empty: clean (tools/snapshot.cpp prints it) */
     juce::StringArray layoutProblems();
@@ -101,6 +104,12 @@ public:
 private:
     ObmProcessor &proc;
     juce::SharedResourcePointer<f5ui::UiResources> resources;   // (before the panel: freed after it)
+    /* the rendered knobs', buttons' and panels' pictures: freed with the last editor (no images left in statics when
+       the host unloads the plugin - FL Studio hung on closing otherwise) */
+    struct Rendered {
+        ~Rendered() { rvart::releaseRendered(); }
+    };
+    juce::SharedResourcePointer<Rendered> rendered;
     ObmPanel panel;
     szoom::Driver zoom{*this, panel, (float)ObmPanel::W, (float)ObmPanel::H, f5ui::col::legend, f5ui::col::legend, &panel.sharp};   /* (the section zoom) */
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
@@ -109,5 +118,10 @@ private:
     swtd::HelpButton help { "oberbuergermeister" };
     /* the first start of a new player: the welcome card over everything (Welcome.h) */
     std::unique_ptr<welcome::Card> welcomeCard;
+    std::unique_ptr<StudioView> studio;
+public:
+    void showView(int v);                    /* 0: the panel, 1: STUDIO */
+    ~ObmEditor() override;
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ObmEditor)
 };

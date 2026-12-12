@@ -103,6 +103,82 @@ int main()
         CHECK(s.rms > 0.15f && s.rms < 0.5f, "Init Patch chord level %f", s.rms);
     }
 
+    /* VCM: off, every voice alike; on, the same cards every time (the same chord twice: the same sound), and a
+       different sound from off; FINISH on and off: finite, under -3 dBFS */
+    {
+        auto take = [&](int vcmAmt, int fin) {
+            auto fp = std::make_unique<Engine>();     /* (a fresh one: its voices' seeds from the start) */
+            Engine &f = *fp;
+            f.prepare(48000);
+            f.panic();
+            Program p = init();
+            p.p[P_VCM] = (int16_t)vcmAmt;
+            p.p[P_FINISH] = (int16_t)fin;
+            f.setProgram(p);
+            std::vector<float> k;
+            chord(f, true);
+            Stats s = run(f, 24000, 256, &k);
+            chord(f, false);
+            CHECK(!s.nan && s.peak <= LIMIT, "VCM %d FINISH %d: NaN or past -3 dBFS (%f)", vcmAmt, fin, s.peak);
+            return k;
+        };
+        auto a0 = take(100, 1), a1 = take(100, 1), b0 = take(0, 1), c0 = take(40, 0);
+        double d = 0, dd = 0;
+        for (size_t i = 0; i < a0.size(); i++) {
+            d += std::fabs(a0[i] - a1[i]);
+            dd += std::fabs(a0[i] - b0[i]);
+        }
+        CHECK(d < 1e-3, "VCM: the same cards should sound the same twice (%f)", d);
+        CHECK(dd > 1.0, "VCM: 100 %% should differ from 0 (%f)", dd);
+        (void)c0;
+    }
+
+    /* HOST SYNC: the sequencer waits while the DAW is stopped (silent), and plays with the DAW's play */
+    {
+        auto fp = std::make_unique<Engine>();
+        Engine &f = *fp;
+        f.prepare(48000);
+        f.panic();
+        Program p = init();
+        for (int i = 0; i < 8; i++)
+            p.seq.note[i][0] = (uint8_t)(60 + 2 + (i & 3));
+        p.seq.length = 8;
+        f.setProgram(p);
+        f.host(false, 0.0, 120.0, true);
+        f.seqPlay(true);
+        Stats stopped = run(f, 48000);
+        CHECK(stopped.peak < 1e-4f, "HOST SYNC: the sequencer plays while the DAW is stopped (%f)", stopped.peak);
+        double ppq = 0.0;
+        float pk = 0.0f;
+        for (int b = 0; b < 200; b++) {          /* (the DAW playing: its position moving on, a block at a time) */
+            f.host(true, ppq, 120.0, true);
+            pk = std::max(pk, run(f, 240).peak);
+            ppq += 240.0 / 48000.0 * 2.0;
+        }
+        CHECK(pk > 0.01f, "HOST SYNC: the sequencer is silent while the DAW plays (%f)", pk);
+        f.host(false, ppq, 120.0, true);
+        run(f, 48000);
+        Stats after = run(f, 4800);
+        CHECK(after.peak < 0.05f, "HOST SYNC: the sequencer keeps playing after the DAW stopped (%f)", after.peak);
+    }
+
+    /* a preset change while keys are held: no hanging notes */
+    for (int i = 0; i < NFACTORY; i++) {
+        auto fp = std::make_unique<Engine>();
+        Engine &f = *fp;
+        f.prepare(48000);
+        f.panic();
+        f.setProgram(FACTORY[i]);
+        chord(f, true);
+        run(f, 9600);
+        f.setProgram(FACTORY[(i + 1) % NFACTORY]);
+        run(f, 9600);
+        chord(f, false);
+        run(f, 48000 * 12);
+        Stats s = run(f, 4800);
+        CHECK(s.peak < 2e-3f, "preset change with keys held (%s): a note hangs (%f)", FACTORY[i].name, s.peak);
+    }
+
     /* the loudness envelope: RELEASE at its top, a second after the key the note still sounds */
     {
         e.prepare(48000);

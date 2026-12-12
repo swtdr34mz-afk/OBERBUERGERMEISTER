@@ -53,6 +53,7 @@ enum Param {
     P_BPM, P_DIVIDE, P_ARP_ON, P_ARP_MODE, P_ARP_OCT, P_ARP_RELATCH, P_SEQ_PLAY,
     /* OUTPUT, the wheels, AFTERTOUCH (its AMOUNT and six destinations, as the panel's MODULATION has them), LOW SPLIT */
     P_PGM_VOL, P_SPREAD, P_PB_RANGE, P_AT_AMT, P_AT_VCO1, P_AT_VCO2, P_AT_LFO, P_AT_AMP, P_AT_FFREQ, P_AT_FMODE, P_SPLIT_1, P_SPLIT_2, P_SPLIT_POINT,
+    P_VCM, P_FINISH,                             /* VCM: each voice its own card; FINISH: the console at the end */
     NPARAM
 };
 

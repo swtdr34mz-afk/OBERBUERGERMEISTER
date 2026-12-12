@@ -430,7 +430,8 @@ void ObmProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     }
 
     /* the host's tempo and position */
-    bool sync = apvts.getRawParameterValue("host_sync")->load() > 0.5f;
+    /* (the standalone keeps its own clock: no host to follow) */
+    bool sync = apvts.getRawParameterValue("host_sync")->load() > 0.5f && wrapperType != wrapperType_Standalone;
     double bpm = 120.0, ppq = 0.0;
     bool playing = false;
     if (auto *ph = getPlayHead())
@@ -518,6 +519,7 @@ void ObmProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("program", program, nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("OBMPROGRAM");
@@ -540,6 +542,7 @@ void ObmProcessor::setStateInformation(const void *data, int sizeInBytes)
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
     uiScale = (float)(double)state.getProperty("uiScale", 0.9);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+    uiView = (int)state.getProperty("uiView", 0);
     mpeOn = (bool)state.getProperty("mpe", false);
     apvts.replaceState(state);
     if (hasProg) {

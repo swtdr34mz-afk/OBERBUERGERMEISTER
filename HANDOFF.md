@@ -22,3 +22,10 @@ Kein Hardware-Link und kein SysEx (OB-6-Dump nicht eingebaut).
 
 **Tests:** `cmake -S tests -B build-tests && cmake --build build-tests && build-tests/engine_tests`.
 Bild: `cmake -B build -DOBM_SNAPSHOT=ON && cmake --build build --target ObmShot` → `ObmShot out.png 1 <program>` (xvfb-run).
+
+
+## Stand 12.12.2026, Mittag
+- PR #1 (`first-version`, Label `hold`): OB-6-Knöpfe nach Thomann-Fotos (hoch, fein geriffelt, flache Kappe, grauer Punkt, keine Skala), Walnuss-Wangen neu, Staub/Härchen/Staub am Fuß der Bauteile, Layout-Selbstprüfung (`CHECK=1`).
+- Engine: SEM-Filter mit OTA-Abrundung und Dioden-gedämpfter Resonanz; FINISH (Exciter aus HOLYMOLY), VCM (40 %); langsamer Drift; HOST SYNC: Sequencer wartet bei gestoppter DAW; FL-Schließen: gerenderte Bilder mit dem letzten Editor frei (SharedResourcePointer).
+- STUDIO-Ansicht (src/StudioView.*), Knopf STUDIO auf der Leiste unten, Wahl im Projekt gespeichert; Bild `STUDIO=1` mit ObmShot.
+- Nächster Schritt: Tom prüft Windows-Testbuild; Manual (content.py) um STUDIO/VCM/FINISH ergänzen; bei „raus“ `hold` entfernen, danach Homepage-PR #118 mergen.

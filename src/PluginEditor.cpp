@@ -5,6 +5,7 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "StudioView.h"
 #include "ui/P6Parts.h"
 #include "ui/Render.h"
 
@@ -795,7 +796,7 @@ std::vector<Panel::Entry> Panel::entries() const
     case P_PROGRAM:
         /* what the OB-6 keeps behind a held button or in its globals, here per program */
         for (int p : std::initializer_list<int>{P_DIST, P_GLIDE_MODE, P_UNI_VOICES, P_UNI_KEYMODE, P_UNI_RETRIG, P_ARP_RELATCH,
-                      P_PB_RANGE, P_PGM_VOL, P_SPLIT_POINT})
+                      P_PB_RANGE, P_PGM_VOL, P_SPLIT_POINT, P_VCM, P_FINISH})
             pe(p);
         break;
     case P_GLOBAL: {
@@ -1404,6 +1405,8 @@ void Panel::build()
         o->setBounds(Rectangle<float>(OLX, OLY, OLW, OLH).toNearestInt());
         oledView = o;
         /* PHONE (on the lip, by the ?): the phone remote's QR code, lit while the remote is on */
+        /* STUDIO (on the lip): everything on one screen for the mouse */
+        button(1250, FACE_B + 23, [this] { if (onStudio) onStudio(); }, [] { return false; });
         button(1428, FACE_B + 23, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(48, 30).withCentre({1428, (int)FACE_B + 23})); },
                [this] { return proc.remote.isEnabled(); });
         encoder(1950, BR - 26, [this](int d) { selectTurn(d); }, SK * 0.92f);
@@ -1446,6 +1449,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         g.fillRect(lip.withHeight(1.0f));
         drawTag(g, Rectangle<float>(70.0f, FACE_B + 10.0f, 220.0f, 25.0f), Colour(0xffe8e8e4));
         drawLogo(g, Rectangle<float>(1560.0f, FACE_B + 9.0f, 380.0f, 30.0f), Colour(0xfff0f0ec));
+        drawLegend(g, "STUDIO", Rectangle<float>(1150.0f, FACE_B + 16.0f, 72.0f, 14.0f), 10.0f, Justification::centredRight);
         drawLegend(g, "PHONE", Rectangle<float>(1340.0f, FACE_B + 16.0f, 60.0f, 14.0f), 10.0f, Justification::centredRight);
     }
     /* the walnut cheeks (PROBLEM 6's), their shadow on the panel */
@@ -1690,8 +1694,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
             continue;
         auto o = c->getBounds().toFloat().getTopLeft();
         if (auto *kn = dynamic_cast<Knob *>(c)) {
-            if (kn->scaled())
-                p6p::drawKnobScale(g, kn->getLocalBounds().toFloat() + o, -2.36f, 2.36f, kn->bipolarNow());
+            /* (the OB-6 prints no scale round its knobs) */
             rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK);
         } else if (auto *b = dynamic_cast<Btn *>(c)) {
             if (!b->key)
@@ -1754,9 +1757,17 @@ ObmEditor::ObmEditor(ObmProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     addAndMakeVisible(help);
     help.place(0.74f, 0.962f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
+    studio = std::make_unique<StudioView>(proc, panel);
+    addChildComponent(*studio);
+    studio->onPanel = [this] { showView(0); };
+    panel.onStudio = [this] { showView(1); };
+    if (proc.uiView.load() == 1)
+        showView(1);
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
+        if (studio != nullptr && studio->isParentOf(&c))
+            return studio->tipAt(c, pt);
         if (auto *k = dynamic_cast<Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Btn *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Leds *>(&c)) f = k->tip();
         return f;
     });
@@ -1777,8 +1788,24 @@ ObmEditor::ObmEditor(ObmProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     }
 }
 
+ObmEditor::~ObmEditor() { studio.reset(); }
+
+void ObmEditor::showView(int v)
+{
+    proc.uiView = v;
+    const bool st = v == 1;
+    studio->setVisible(st);
+    panel.setVisible(!st);
+    help.setVisible(!st);
+    resized();
+}
+
 void ObmEditor::resized()
 {
+    if (studio != nullptr) {
+        studio->setBounds(0, 0, StudioView::W, StudioView::H);
+        studio->setTransform(juce::AffineTransform::scale((float)getWidth() / (float)StudioView::W));
+    }
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
     help.place(0.74f, 0.962f, 0.016f);

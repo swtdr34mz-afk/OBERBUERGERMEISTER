@@ -11,5 +11,7 @@ post), and leave VERSION alone. After the merge into main the release is made by
 - X-MOD: the filter envelope and VCO 2 onto VCO 1, SHAPE 1, PW 1, the filter's frequency, mode and BP - FM and growl at audio rate.
 - The LFO with six destinations, two effect slots in series (BBD and digital delay, chorus, two flangers, three phasers, ring mod; hall, room, plate and spring) and the distortion.
 - DETUNE and the VINTAGE mode (each voice its own), portamento, unison over all twelve voices with chord memory, arpeggiator, 64-step sequencer, LOW SPLIT, MPE.
+- STUDIO view: everything on one screen for the mouse - the SEM filter as a curve to drag, both envelopes as shapes, every destination as a button.
+- VCM (each voice its own small analogue character) and FINISH (a hint of a good console with an exciter that listens to what you play).
 - Init Patch and three SIGNATURE sounds to learn from; your own programs stay yours.
 - Windows VST3 and CLAP, Mac VST3, AU, CLAP and Standalone with installer, Linux VST3, LV2, CLAP and Standalone; a manual and tooltips built in, the phone remote.

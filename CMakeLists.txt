@@ -76,6 +76,7 @@ juce_add_binary_data(ObmData SOURCES
 target_sources(Obm PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/StudioView.cpp
     src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
     dsp/Engine.cpp
     dsp/Params.cpp
@@ -111,7 +112,7 @@ clap_juce_extensions_plugin(TARGET Obm
 option(OBM_SNAPSHOT "build ObmShot, the editor's picture" OFF)
 if(OBM_SNAPSHOT)
     juce_add_console_app(ObmShot PRODUCT_NAME "ObmShot")
-    target_sources(ObmShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
+    target_sources(ObmShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/StudioView.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
         dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
     target_include_directories(ObmShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(ObmShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1

@@ -358,6 +358,60 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.setGradientFill(ColourGradient(Colour(0xff9a9b98), c.x - s, c.y - s, Colour(0xff4a4b49), c.x + s, c.y + s, false));
         g.fillPath(chip);
     }
+    /* dust everywhere a cloth has not been for a while: fine specks, some in little drifts */
+    {
+        const int m = (int)(r.getWidth() * r.getHeight() * 0.0011f);
+        for (int i = 0; i < m; i++) {
+            auto c = P(rnd.nextFloat(), rnd.nextFloat());
+            int drift = rnd.nextFloat() < 0.25f ? 2 + rnd.nextInt(5) : 1;
+            for (int j = 0; j < drift; j++) {
+                auto q = c + Point<float>((rnd.nextFloat() - 0.5f) * 7.0f, (rnd.nextFloat() - 0.5f) * 5.0f) * (float)(j > 0);
+                if (!clear(q, 1.0f)) continue;
+                float sz = px * (0.6f + 1.5f * rnd.nextFloat() * rnd.nextFloat());
+                g.setColour(Colour(0xffcdc8bd).withAlpha(0.10f + 0.30f * rnd.nextFloat() * rnd.nextFloat()));
+                g.fillEllipse(q.x, q.y, sz, sz * (0.6f + 0.7f * rnd.nextFloat()));
+            }
+        }
+    }
+    /* dust gathered at the foot of the knobs and keys, where the cloth does not reach (more on the side away
+       from the hand: below) */
+    for (auto &k : keepOut) {
+        if (k.getWidth() > 90.0f || k.getHeight() > 90.0f) continue;
+        int m = 3 + rnd.nextInt(6);
+        for (int i = 0; i < m; i++) {
+            float a = rnd.nextFloat() < 0.65f ? 0.4f + rnd.nextFloat() * 2.3f : rnd.nextFloat() * 6.283f;
+            auto c = k.getCentre();
+            float rx = k.getWidth() * 0.5f + 1.0f + rnd.nextFloat() * 2.5f, ry = k.getHeight() * 0.5f + 1.0f + rnd.nextFloat() * 2.5f;
+            Point<float> q(c.x + std::cos(a) * rx, c.y + std::sin(a) * ry);
+            if (!clear(q, 0.5f)) continue;
+            float sz = px * (0.6f + 1.3f * rnd.nextFloat());
+            g.setColour(Colour(0xffcfcabf).withAlpha(0.14f + 0.26f * rnd.nextFloat()));
+            g.fillEllipse(q.x, q.y, sz, sz * (0.6f + 0.6f * rnd.nextFloat()));
+        }
+    }
+    /* hairs and fibres: thin, curled, pale; a few on the panel between the parts */
+    for (int i = 0; i < 16; i++) {
+        Point<float> a;
+        int tries = 0;
+        do a = P(0.02f + 0.96f * rnd.nextFloat(), 0.04f + 0.92f * rnd.nextFloat());
+        while (!clear(a, 14.0f) && ++tries < 80);
+        if (tries >= 80) continue;
+        float len = 5.0f + rnd.nextFloat() * (rnd.nextFloat() < 0.3f ? 22.0f : 10.0f), ang = rnd.nextFloat() * 6.283f;
+        Path hp;
+        hp.startNewSubPath(a);
+        Point<float> cur = a;
+        const int segs = 4;
+        for (int sgi = 0; sgi < segs; sgi++) {
+            ang += (rnd.nextFloat() - 0.5f) * 1.4f;
+            auto nxt = cur + Point<float>(std::cos(ang), std::sin(ang)) * (len / (float)segs);
+            auto mid = (cur + nxt) * 0.5f + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * 1.6f;
+            hp.quadraticTo(mid, nxt);
+            cur = nxt;
+        }
+        bool dark = rnd.nextFloat() < 0.3f;
+        g.setColour((dark ? Colour(0xff151313) : Colour(0xffd8d2c6)).withAlpha(dark ? 0.6f : 0.32f + 0.2f * rnd.nextFloat()));
+        g.strokePath(hp, PathStrokeType(px * (0.45f + 0.35f * rnd.nextFloat()), PathStrokeType::curved, PathStrokeType::rounded));
+    }
     /* dust: a few grey specks, gathered along the edges and in the corners (the middle is wiped) */
     const int n = (int)(r.getWidth() * r.getHeight() * 0.00035f);
     for (int i = 0; i < n; i++) {
@@ -456,7 +510,7 @@ inline juce::PixelARGB px4(V3 c, float a, float sh)   /* (the solid over its sha
 
 /* ---------------------------------------------------------------------------------- the knobs --- */
 static float knobR(float d) { return d * 0.5f * 0.84f; }
-constexpr float KNOB_TALL = 1.6f;    /* (the classic knob: tall, its fluted body seen below the cap) */
+constexpr float KNOB_TALL = 1.75f;    /* (the classic knob: tall, its fluted body seen below the cap) */
 /* each knob a hair off: pressed onto its shaft a little aside, a size off in the moulding, its line printed a degree
  * or so turned (the same for its body and its line: from its seed) */
 static void knobJitter(int seed, float d, float &dx, float &dy, float &sz, float &rot)
@@ -503,18 +557,19 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
         const float Rp = R * sc, Hp = H * sc;
         const float use = 0.12f + 0.5f * vr.nextFloat() * vr.nextFloat() + 0.15f * vr.nextFloat();   /* (most a little, some more) */
         KnobShape k{ Rp, Hp, 40.0f, 0.03f, vr.nextFloat() * 6.283f, 0.02f + 0.012f * vr.nextFloat(), 0.72f, 0.88f };
-        if (tone == BLACK) {                                   /* (the Rev2's: tall, fluted, an aluminium cap) */
-            k.cap = true;
-            k.ribs = 18.0f;
-            k.ribDepth = 0.075f;
-            k.rTop = 0.74f;
-            k.rShoulder = 0.90f;   /* (inside the flutes' grooves: the cap's chamfer never reaches the wall) */
-            k.ribs = 20.0f;
+        if (tone == BLACK) {                                   /* (the OB-6 knob: tall, all black, fine flutes to the top,
+                                                                  a slight taper, a flat matte top with a soft edge) */
+            k.cap = false;
+            k.ribs = 34.0f;
+            k.ribDepth = 0.04f;
+            k.rTop = 0.76f;
+            k.rShoulder = 0.88f;
+            k.dish = 0.0f;
         }
         const float polishA = vr.nextFloat() * 6.283f, polishW = 3.0f + 5.0f * vr.nextFloat();
         V3 alb = albedo(tone, 0.94f + 0.12f * vr.nextFloat());
         if (tone == WHITE) { float y = 0.03f * vr.nextFloat(); alb = { alb.x, alb.y * (1.0f - y * 0.4f), alb.z * (1.0f - y) }; }   /* (some a hair yellowed) */
-        const float thumbX = (vr.nextFloat() - 0.5f) * 0.6f, thumbY = (vr.nextFloat() - 0.5f) * 0.6f, thumb = use * (0.3f + 0.6f * vr.nextFloat());
+        const float thumbX = (vr.nextFloat() - 0.5f) * 0.6f, thumbY = (vr.nextFloat() - 0.5f) * 0.6f, thumb = use * (tone == BLACK ? 0.08f + 0.15f * vr.nextFloat() : 0.3f + 0.6f * vr.nextFloat());
         const bool printed = vr.nextFloat() < 0.2f;
         const float prA = vr.nextFloat() * 6.283f, prS = 0.6f + 0.4f * vr.nextFloat();
         const int nScuff = vr.nextFloat() < 0.35f ? 1 + vr.nextInt(2) : 0;
@@ -680,7 +735,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     /* dust on the top, more of it at the foot of the ribs (the side away from the hand) */
     {
         auto tc = c.translated(0.0f, -H * VIEW_TAN);
-        float rt = R * (tone == BLACK ? 0.78f : 0.72f);
+        float rt = R * (tone == BLACK ? 0.80f : 0.72f);
         int n = rnd.nextInt(3);
         for (int i = 0; i < n; i++) {
             float rr = rt * std::sqrt(rnd.nextFloat()) * 0.92f, aa = rnd.nextFloat() * 6.283f;
@@ -715,7 +770,7 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
     const float d = jmin(r.getWidth(), r.getHeight());
     float jdx = 0.0f, jdy = 0.0f, jsz = 1.0f, jrot = 0.0f;
     if (seed != 0) knobJitter(seed, d, jdx, jdy, jsz, jrot);
-    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.74f * 0.97f : 0.72f);
+    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.80f * 0.97f : 0.72f);
     const Point<float> c = knobTop(r, tone).translated(jdx, jdy);
     const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi + jrot;
     auto p0 = c.getPointOnCircumference(rt * 0.16f, ang), p1 = c.getPointOnCircumference(rt * 0.93f, ang);
@@ -760,15 +815,15 @@ void knobDot(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep
     const float d = jmin(r.getWidth(), r.getHeight());
     float jdx = 0.0f, jdy = 0.0f, jsz = 1.0f, jrot = 0.0f;
     if (seed != 0) knobJitter(seed, d, jdx, jdy, jsz, jrot);
-    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.74f * 0.97f : 0.72f);
+    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.80f * 0.97f : 0.72f);
     const Point<float> c = knobTop(r, tone).translated(jdx, jdy);
     const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi + jrot;
     const auto p = c.getPointOnCircumference(rt * 0.70f, ang);
-    const float dr = jmax(1.3f, d * 0.062f);
+    const float dr = jmax(1.2f, d * 0.052f);
     g.setColour(Colours::black.withAlpha(0.35f));
     g.fillEllipse(Rectangle<float>(dr * 2.2f, dr * 2.0f).withCentre(p.translated(0.3f, 0.45f)));
     float lit = 0.5f + 0.5f * std::cos(ang - std::atan2(LY, LX) - 1.5708f);
-    Colour ink = Colour(0xffe9e6dd).interpolatedWith(Colour(0xfffbfaf6), lit);
+    Colour ink = Colour(0xffaeaca6).interpolatedWith(Colour(0xffd6d4ce), lit);   /* (the OB-6 dot: light grey) */
     g.setGradientFill(ColourGradient(ink, p.x - dr * 0.4f, p.y - dr * 0.5f, ink.darker(0.18f), p.x + dr, p.y + dr, true));
     g.fillEllipse(Rectangle<float>(dr * 2.0f, dr * 2.0f).withCentre(p));
     if (seed != 0) {                       /* (the paint a hair worn: a pin-hole now and then) */

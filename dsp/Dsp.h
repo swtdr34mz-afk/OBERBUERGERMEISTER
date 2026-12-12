@@ -67,6 +67,8 @@ inline float sat(float x)
     x = clampf(x, -1.5f, 1.5f);
     return x - 0.148148f * x * x * x;
 }
+/* clean up to t, then a soft knee that never passes c (for gain stages that must not colour a chord) */
+inline float knee(float x, float t, float c);
 /* a gentle tanh (Pade, flat at +-3) */
 inline float softT(float x)
 {
@@ -76,6 +78,14 @@ inline float softT(float x)
         return -1.0f;
     float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+}
+inline float knee(float x, float t, float c)
+{
+    float a = x < 0.0f ? -x : x;
+    if (a <= t)
+        return x;
+    float r = c - t, y = t + r * softT((a - t) / r);
+    return x < 0.0f ? -y : y;
 }
 /* sin(2 pi ph), ph 0..1 (a parabola refined: 0.1 % off, no table) */
 inline float sinTurn(float ph)

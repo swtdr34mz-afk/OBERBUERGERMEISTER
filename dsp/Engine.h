@@ -43,6 +43,7 @@ enum {
 class Engine
 {
 public:
+    float limiterGain() const { return limG; }
     Engine();
     void prepare(double sampleRate);
     void setProgram(const Program &p);
@@ -187,6 +188,7 @@ private:
     float warmL = 0, warmR = 0, warmK = 0.01f;   /* the output stage's low warmth */
     float hfL = 0, hfR = 0, hfE = 0, hfK = 0.5f; /* the output's guard against shrill highs */
     float hfLP[2][3] = {};
+    float limG = 1.0f, limK = 0.001f, limA = 0.03f;            /* (the output limiter: its gain, its release) */
     int idleN = 0;                               /* (samples of silence with no voice: past a second the output stage rests) */                       /* (its lows: three one-poles at 6 kHz, so only the real highs are left) */
     int uniN = 1;
     Overdrive od;

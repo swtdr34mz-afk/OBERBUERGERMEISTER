@@ -81,7 +81,7 @@ public:
                 const float h = std::tanh(lo * 2.4f + 0.35f * lo * lo * 6.0f) * (1.0f / 2.4f) - lo;
                 y += bhLp.run(bhHp.run(h, c), c) * 0.9f * exLow;
                 /* the console: soft, a little asymmetric, linear when quiet */
-                y = (std::tanh(y * 0.9f + 0.03f) - 0.029991f) * (1.0f / 0.9f);
+                y = (std::tanh(y * 0.45f + 0.015f) - 0.0149989f) * (1.0f / 0.45f);   /* (a hint: chords stay clean) */
                 y = warm.run(y, c);
                 x = std::isfinite(y) ? y : 0.0f;
             }

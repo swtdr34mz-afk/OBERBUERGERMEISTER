@@ -209,7 +209,8 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
     g.fillRoundedRectangle(r.expanded(2.2f, 2.0f).translated(0.0f, 0.6f), 2.0f);
     /* each key a moulded part of its own: sitting a hair aside or askew in its slot, its plastic a shade off */
     Random jr((int)(r.getX() * 13.0f) * 7919 + (int)(r.getY() * 7.0f) + 11);
-    const float jx = (jr.nextFloat() - 0.5f) * 1.8f, jy = (jr.nextFloat() - 0.5f) * 1.2f, jang = (jr.nextFloat() - 0.5f) * 0.045f;
+    const float odd = jr.nextInt(7) < 2 ? 1.0f : 0.0f;   /* (about every third or fourth key a little off) */
+    const float jx = (jr.nextFloat() - 0.5f) * 1.2f * odd, jy = (jr.nextFloat() - 0.5f) * 0.8f * odd, jang = (jr.nextFloat() - 0.5f) * 0.03f * odd;
     const float grime = jr.nextFloat() * jr.nextFloat(), yel = jr.nextFloat() < 0.3f ? 0.04f * jr.nextFloat() : 0.0f;
     base = base.withMultipliedBrightness(0.96f + 0.08f * jr.nextFloat());
     if (yel > 0.0f) base = base.interpolatedWith(Colour(0xffb8ad8c), yel * 4.0f);   /* (a few a touch yellowed) */

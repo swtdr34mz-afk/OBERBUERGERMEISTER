@@ -71,7 +71,7 @@ const float DIV_SPB[NDIVIDE] = {0.5f, 1, 2, 4.0f / 3.0f, 2, 3, 4, 4, 6, 8};   /*
 const bool DIV_SWING[NDIVIDE] = {false, false, false, false, true, false, false, true, false, false};
 
 enum { K_ARP = 1000, K_UNI = 2000, K_SEQ = 3000 };
-constexpr float VOICE_GAIN = 0.22f;           /* a voice's level: a four-note chord of the Init Patch about -10 dB RMS */
+constexpr float VOICE_GAIN = 0.16f;           /* a voice's level: leaves room so a five-note chord passes the output clean (the limiter only rides it) */
 
 /* the times as the Take 5 takes them: each stage's knob (0..127) to its time constant, from a table measured against
    a Take 5 with C0PYC4T (EnvCal.h: log2 seconds at 13 knob positions, a curve between them) */
@@ -134,6 +134,9 @@ void Engine::prepare(double sampleRate)
     dcK = 1.0f - 2.0f * PI * 8.0f / sr;
     warmK = 1.0f - std::exp(-2.0f * PI * 120.0f / sr);
     hfK = 1.0f - std::exp(-2.0f * PI * 6000.0f / sr);
+    limK = 1.0f - std::exp(-1.0f / (0.15f * sr));
+    limA = 1.0f - std::exp(-1.0f / (0.0008f * sr));
+    limG = 1.0f;
     std::memset(hfLP, 0, sizeof hfLP);
     hfL = hfR = hfE = 0.0f;
     warmL = warmR = 0.0f;
@@ -1223,7 +1226,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         float amp = clampf(cur[SM_AMP] * ae, 0.0f, 1.3f);
         amax = maxf(amax, amp);
         /* the VCA: round at the top, as an analogue one driven by a hot filter */
-        float out = softT(y * 0.9f) * (1.0f / 0.9f) * amp * cur[SM_PGM];
+        float out = knee(y, 1.0f, 1.6f) * amp * cur[SM_PGM];   /* (clean, only a hot filter peak rounds off) */
         Lo[s] += out * cur[SM_PANL];
         Ro[s] += out * cur[SM_PANR];
     }
@@ -1328,8 +1331,8 @@ void Engine::chunk()
     for (int i = 0; i < CH; i++) {
         warmL += (outL[i] - warmL) * warmK;
         warmR += (outR[i] - warmR) * warmK;
-        outL[i] = softT((outL[i] + 0.22f * warmL) * 0.8f) * 1.25f;
-        outR[i] = softT((outR[i] + 0.22f * warmR) * 0.8f) * 1.25f;
+        outL[i] = knee(outL[i] + 0.22f * warmL, 0.9f, 1.3f);   /* (clean for chords: only far past the top it rounds) */
+        outR[i] = knee(outR[i] + 0.22f * warmR, 0.9f, 1.3f);
     }
     warmL = flushDn(warmL);
     warmR = flushDn(warmR);
@@ -1371,8 +1374,13 @@ void Engine::chunk()
         float hl = outL[i] - lo2[0], hr = outR[i] - lo2[1], a = maxf(std::fabs(hl), std::fabs(hr));
         hfE = a > hfE ? hfE + (a - hfE) * 0.02f : hfE * 0.9995f;
         float cut = clampf((hfE - 0.25f) * 2.5f, 0.0f, 0.85f);   /* (only when the highs alone are loud) */
-        outL[i] = 0.708f * softT((outL[i] - cut * hl) * (1.0f / 0.708f));
-        outR[i] = 0.708f * softT((outR[i] - cut * hr) * (1.0f / 0.708f));
+        /* the limiter: it rides the gain (down within a millisecond, back up over 150 ms) instead of shaping the wave - a big chord
+           comes out quieter, never distorted; a soft knee only as the last safety, above -3.5 dBFS */
+        float l = outL[i] - cut * hl, r = outR[i] - cut * hr, pk = maxf(std::fabs(l), std::fabs(r));
+        float want = pk > 0.62f ? 0.62f / pk : 1.0f;
+        limG += (want - limG) * (want < limG ? limA : limK);
+        outL[i] = knee(l * limG, 0.67f, 0.708f);
+        outR[i] = knee(r * limG, 0.67f, 0.708f);
     }
     for (auto &c : hfLP)
         for (float &v : c)

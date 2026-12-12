@@ -215,8 +215,8 @@ public:
 };
 
 /* ------------------------------------------------------------------------------ a button --- */
-/* each key sits its own way in its hole: a hair turned, a hair aside, now and then one pressed in a little deeper and
-   stuck there (from where it is on the panel: the same every time) */
+/* most keys sit straight in their holes; about every third or fourth one a hair turned or aside, now and then one pressed
+   in a little deeper (from where it is on the panel: the same every time) */
 struct Pose {
     float ang, dx, dy;
     bool sunk;
@@ -225,10 +225,11 @@ static Pose poseOf(int x, int y)
 {
     juce::Random r(x * 7919 + y * 104729 + 17);
     Pose p;
-    p.ang = (r.nextFloat() - 0.5f) * 0.07f;
-    p.dx = (r.nextFloat() - 0.5f) * 1.4f;
-    p.dy = (r.nextFloat() - 0.5f) * 1.0f;
-    p.sunk = r.nextFloat() < 0.18f;
+    const float odd = r.nextInt(7) < 2 ? 1.0f : 0.0f;
+    p.ang = (r.nextFloat() - 0.5f) * 0.035f * odd;
+    p.dx = (r.nextFloat() - 0.5f) * 0.8f * odd;
+    p.dy = (r.nextFloat() - 0.5f) * 0.6f * odd;
+    p.sunk = r.nextFloat() < 0.12f;
     return p;
 }
 class Btn : public juce::Component, public Panel::Live

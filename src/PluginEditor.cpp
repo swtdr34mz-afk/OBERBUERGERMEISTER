@@ -69,7 +69,7 @@ public:
         const int seed = 1 + getX() * 7 + getY() * 131;
         const float per = juce::MathConstants<float>::twoPi / (float)rvart::KNOB_FLUTES;
         float ph = std::fmod(ang + 10.0f * per, per) / per;
-        rvart::knobBody(g, cap(), seed, rvart::BLACK, juce::jlimit(0, rvart::KNOB_PHASES - 1, (int)(ph * (float)rvart::KNOB_PHASES)));
+        rvart::knobBody(g, cap(), seed, rvart::BLACK, juce::jlimit(0, rvart::KNOB_PHASES - 1, (int)(ph * (float)rvart::KNOB_PHASES)), 1);
         rvart::knobStripe(g, cap(), seed, ang);
         rvart::knobTopWear(g, cap(), seed, ang);
         rvart::knobDot(g, cap(), juce::jlimit(0.0f, 1.0f, shownPos), 2.36f / juce::MathConstants<float>::pi, rvart::BLACK,
@@ -215,6 +215,22 @@ public:
 };
 
 /* ------------------------------------------------------------------------------ a button --- */
+/* each key sits its own way in its hole: a hair turned, a hair aside, now and then one pressed in a little deeper and
+   stuck there (from where it is on the panel: the same every time) */
+struct Pose {
+    float ang, dx, dy;
+    bool sunk;
+};
+static Pose poseOf(int x, int y)
+{
+    juce::Random r(x * 7919 + y * 104729 + 17);
+    Pose p;
+    p.ang = (r.nextFloat() - 0.5f) * 0.07f;
+    p.dx = (r.nextFloat() - 0.5f) * 1.4f;
+    p.dy = (r.nextFloat() - 0.5f) * 1.0f;
+    p.sunk = r.nextFloat() < 0.18f;
+    return p;
+}
 class Btn : public juce::Component, public Panel::Live
 {
 public:
@@ -228,11 +244,14 @@ public:
     juce::Rectangle<float> cap() const { return getLocalBounds().toFloat().withSizeKeepingCentre(fw, fh); }
     void paint(juce::Graphics &g) override
     {
-        if (key) {
-            p6p::drawKeycap(g, cap(), lit, true, down, isMouseOver(), true);
+        if (key) {   /* (PROBLEM 6's tall stepped key, its LED in the top; it sits its own way by itself) */
+            p6p::drawStepKey(g, cap(), juce::Colour(0xff1d1e21), lit, true, down, isMouseOver());
             return;
         }
-        p6p::drawButtonLight(g, cap(), lit, down, isMouseOver());   /* (its body is in the panel's picture) */
+        const Pose ps = poseOf(getX(), getY());
+        juce::Graphics::ScopedSaveState ss(g);
+        g.addTransform(juce::AffineTransform::rotation(ps.ang, cap().getCentreX(), cap().getCentreY()).translated(ps.dx, ps.dy));
+        p6p::drawButtonLight(g, cap(), lit, down || ps.sunk, isMouseOver());   /* (its body is in the panel's picture) */
     }
     bool hitTest(int x, int y) override
     {
@@ -1412,9 +1431,10 @@ void Panel::build()
                    });
             pb->key = true;
             pb->fw = 34.0f;
-            pb->fh = 30.0f;
+            pb->fh = 50.0f;
+            pb->setBounds(juce::Rectangle<float>(42.0f, 60.0f).withCentre({progX(i), BR - 2.0f}).toNearestInt());
         }
-        button(1266, BR,
+        button(1266, BR - 18,
                [this] {
                    if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: WRITE ties) */
                        proc.command(ObmProcessor::C_TIE);
@@ -1423,8 +1443,8 @@ void Panel::build()
                    writeDialog();
                },
                [] { return false; });
-        button(1326, BR, [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; });
-        button(1388, BR,
+        button(1326, BR - 18, [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; });
+        button(1388, BR - 18,
                [this] {
                    if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: PROGRAM puts a rest) */
                        proc.command(ObmProcessor::C_REST);
@@ -1433,6 +1453,16 @@ void Panel::build()
                    openPage(page == P_PROGRAM ? P_HOME : P_PROGRAM);
                },
                [this] { return page == P_PROGRAM; });
+        /* PREV, NEXT: the program before, the next (round through all of them) */
+        auto stepProg = [this](int d) {
+            return [this, d] {
+                const int n = proc.programCount();
+                if (n > 0)
+                    gotoProgram((juce::jlimit(0, n - 1, proc.getCurrentProgram()) + d + n) % n);
+            };
+        };
+        button(1296, BR + 28, stepProg(-1), [] { return false; });
+        button(1358, BR + 28, stepProg(1), [] { return false; });
         auto *o = add<Oled>(*this);
         o->setBounds(Rectangle<float>(OLX, OLY, OLW, OLH).toNearestInt());
         oledView = o;
@@ -1455,7 +1485,6 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
 {
     using namespace juce;
     using namespace L;
-    juce::ignoreUnused(sc);
     const float cheek = 40.0f;
     auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
     auto face = Rectangle<float>(cheek, 0.0f, (float)W - 2.0f * cheek, FACE_B);
@@ -1463,25 +1492,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     {
         g.setGradientFill(ColourGradient(Colour(0xff30343b), face.getX(), face.getY(), Colour(0xff25282e), face.getX(), face.getBottom(), false));
         g.fillRect(face);
-        /* the OB-6's rough powder coat: a dense fine grit (each grain a tiny bump, lit on the lamp's side, its shadow
-           on the other), a coarser grain among it, and the coat's slow orange peel */
-        Random rnd(6);
-        const int n = (int)(face.getWidth() * face.getHeight() * 0.16f);
-        for (int i = 0; i < n; i++) {
-            float x = face.getX() + rnd.nextFloat() * face.getWidth(), y = rnd.nextFloat() * face.getHeight();
-            const bool coarse = rnd.nextFloat() < 0.12f;
-            const float sz = coarse ? 1.0f + 0.5f * rnd.nextFloat() : 0.55f + 0.35f * rnd.nextFloat();
-            const float a = (coarse ? 0.05f : 0.035f) + 0.035f * rnd.nextFloat();
-            g.setColour(Colours::white.withAlpha(a));
-            g.fillRect(x, y, sz, sz);
-            g.setColour(Colours::black.withAlpha(a * 1.3f));
-            g.fillRect(x + sz * 0.6f, y + sz * 0.6f, sz, sz);
-        }
-        for (int i = 0; i < 900; i++) {          /* (the orange peel: soft, wide, barely there) */
-            float x = face.getX() + rnd.nextFloat() * face.getWidth(), y = rnd.nextFloat() * face.getHeight(), r = 6.0f + 14.0f * rnd.nextFloat();
-            g.setGradientFill(ColourGradient((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.018f), x, y, Colours::transparentBlack, x + r, y, true));
-            g.fillEllipse(x - r, y - r, r * 2.0f, r * 2.0f);
-        }
+        drawCoat(g, face, sc);   /* (HOLYMOLY's fine-grained coat, the lamp mirrored in it) */
         rvart::lampFalloff(g, face);
     }
     /* the lip under the face: black, the maker's tag and the name on it */
@@ -1711,10 +1722,12 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         label(682.0f, BR + 32.0f, "BANK PROGRAM", 9.0f);
         underB(764, BR, "TENS");
         for (int i = 0; i < 10; i++)
-            label(progX(i), BR + 29.0f, String(i), 10.0f);
-        underB(1266, BR, "WRITE");
-        underB(1326, BR, "GLOBALS");
-        underB(1388, BR, "PROGRAM");
+            label(progX(i), BR + 38.0f, String(i), 10.0f);
+        underB(1266, BR - 18, "WRITE");
+        underB(1326, BR - 18, "GLOBALS");
+        underB(1388, BR - 18, "PROGRAM");
+        underB(1296, BR + 28, "< PREV", 8.5f);
+        underB(1358, BR + 28, "NEXT >", 8.5f);
         {   /* the display's bezel */
             auto o = Rectangle<float>(OLX, OLY, OLW, OLH).expanded(5.0f);
             g.setColour(Colour(0xff0e0f11));
@@ -1747,10 +1760,16 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         auto o = c->getBounds().toFloat().getTopLeft();
         if (auto *kn = dynamic_cast<Knob *>(c)) {
             /* (the OB-6 prints no scale round its knobs) */
-            juce::ignoreUnused(kn);   /* (the knob draws its body itself: it turns) */
+            /* the knob draws its body itself (it turns); its shadow lies on the panel, wide and soft, never cut */
+            rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK, 0, 2);
         } else if (auto *b = dynamic_cast<Btn *>(c)) {
-            if (!b->key)
-                rvart::buttonBody(g, b->cap() + o, 1, false, seed++);
+            if (!b->key) {
+                const Pose ps = poseOf(b->getX(), b->getY());
+                Graphics::ScopedSaveState ss(g);
+                auto cr = b->cap() + o;
+                g.addTransform(AffineTransform::rotation(ps.ang, cr.getCentreX(), cr.getCentreY()).translated(ps.dx, ps.dy));
+                rvart::buttonBody(g, cr, 1, ps.sunk, seed++);
+            }
         }
     }
 }

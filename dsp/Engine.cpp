@@ -1031,7 +1031,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     if (P[P_FE_VEL])
         famt *= 0.2f + 0.8f * v.vel;
     const float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
-    float oct0 = (float)P[P_CUTOFF] * (10.0f / 1023.0f) + vcm[v.idx].cutoff + trk * (v.p1 - 60.0f) / 12.0f +
+    float oct0 = (float)P[P_CUTOFF] * (10.0f / 1023.0f) + vcm[v.idx].cutoff + slop * 0.14f * v.dr2 + trk * (v.p1 - 60.0f) / 12.0f +
                  vm * v.vt[2] * (0.08f + 0.25f * slop) + (P[P_LFO_FFREQ] ? lfo * lAmt * 5.0f : 0.0f) +
                  (P[P_AT_FFREQ] ? atA * 4.0f : 0.0f) + (mpe && v.ch >= 2 ? v.mslide * 5.0f : 0.0f);
     float mode = (float)P[P_FMODE] / 127.0f + (P[P_LFO_FMODE] ? 0.5f * lfo * lAmt : 0.0f) + (P[P_AT_FMODE] ? 0.5f * atA : 0.0f);
@@ -1102,8 +1102,10 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
          so the peak rings and sings but never runs away (no self-oscillation, as the manual says) and a quiet
          input rings more than a loud chord */
     auto svf = [&v](float x, float g, float k, float &lp, float &bp, float &hp) {
-        float u = (x - k * v.s1 - v.s2) * 0.25f;
-        float sl = std::fabs(u) < 1e-6f ? 1.0f : softT(u) / u;     /* (the OTA's slope at the pivot) */
+        /* (driven a little harder and a hair lopsided, as the SEM's discrete OTAs are: the fizz and goo the 2-pole is
+            known for - "precise yet fizzy/gooey", never harsh) */
+        float u = (x - k * v.s1 - v.s2) * 0.38f;
+        float sl = std::fabs(u) < 1e-6f ? 1.0f : softT(u + 0.12f * u * u) / u;   /* (the OTA's slope at the pivot) */
         float b = v.s1 * 0.3f;
         float kk = k + 0.25f * b * b / (1.0f + b * b);              /* (the diodes: damping grows with the band) */
         float gg = g * sl;
@@ -1195,7 +1197,11 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             }
             sub = v.subR.out(v.flip);
             float in = cur[SM_G1] * o1 + cur[SM_G2] * o2 + cur[SM_GS] * sub + (cur[SM_GN] + 2e-5f) * nz;
-            in = 1.6f * softT(in * (1.0f / 1.6f));   /* (the mixer runs hot, as the manual says it may) */
+            {   /* the mixer runs hot, as the manual says it may: pushed, it rounds off a little lopsided (even harmonics:
+                   the OB's rasp and weight when the VCOs are up, clean when they are down) */
+                float hot = in * 1.12f;
+                in = 1.5f * softT((hot + 0.05f * hot * hot) * (1.0f / 1.5f));
+            }
             float hz = minf(20.0f * fexp2(clampf(oct, -1.0f, 10.4f)), fmax);
             float g = tanW(wk * hz);
             float lp, bpo, hp;

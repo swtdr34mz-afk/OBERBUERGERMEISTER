@@ -74,6 +74,7 @@ void drawWear(juce::Graphics &, juce::Rectangle<float> r, float px, const std::v
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r);
 void drawTag(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::legend);
 /* the name: the OB in the accent */
+void drawCoat(juce::Graphics &, juce::Rectangle<float> r, float sc);   /* (HOLYMOLY's fine coat, the lamp in it) */
 void drawLogo(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::legend);
 /* the wave symbols the panel prints (0 triangle, 1 saw, 2 reverse saw, 3 square, 4 S&H; 5 sine, 6 pulse) */
 void drawWaveIcon(juce::Graphics &, juce::Rectangle<float> r, int shape, float thick = 1.3f);

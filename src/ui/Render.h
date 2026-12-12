@@ -34,7 +34,7 @@ constexpr int NSCENES = 5;
 
 /* a knob (ribbed skirt, rounded edge, dished top; seen a little from in front, lit by the lamp), its shadow traced on
  * the panel: r its square (the knob 84 % of it); the pointer: the printed line (pos 0..1 over +-sweep pi) */
-void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase = -1);   /* (phase 0..7: its flutes turned so far; its wear then drawn by the knob, turning) */
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase = -1, int layer = 0);   /* (layer 1: the knob alone; 2: only its shadow on the panel, wide and soft) */   /* (phase 0..7: its flutes turned so far; its wear then drawn by the knob, turning) */
 /* the knob's own wear on its top (the thumb's shine, smudges, a scuff, dust), drawn turned by ang (the knob draws it) */
 void knobTopWear(juce::Graphics &g, juce::Rectangle<float> r, int seed, float ang);
 constexpr int KNOB_FLUTES = 14, KNOB_PHASES = 12;

@@ -532,7 +532,7 @@ static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
  * it has been turned (the crests polished where the fingers grip it, grime in the valleys), a thumb's shine on its
  * top, now and then a fingerprint or a fine scuff. Rendered with its shadow on the panel: the lamp's soft shadow
  * and the dark seam at its foot, traced. */
-void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase)
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, int phase, int layer)
 {
     using namespace juce;
     const bool hq = isHQ();
@@ -548,11 +548,11 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
     const Point<float> c = r.getCentre();
     const float R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
     const bool light = tone == WHITE || tone == CYAN;
-    const float S = d * 1.5f;                                  /* (the picture: the knob and its shadow) */
+    const float S = d * (layer == 2 ? 2.4f : 1.5f);            /* (the picture: the knob and its shadow; the shadow alone wider) */
     const int W = (int)std::ceil(S * sc);
     auto &made = get().knobs;
     const bool turning = phase >= 0;
-    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)(seed * 16 + phase + 1);
+    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)((seed * 16 + phase + 1) * 3 + layer);
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 31 + (int)tone);
@@ -604,7 +604,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
                             }
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
-                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
+                            if (layer == 1) continue;
+                            if (layer == 2 || sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
                                 if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
                                 sh += pixShade;
                             }
@@ -616,7 +617,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
                             if (k.height(sx, sy + m * VIEW_TAN) >= m) lo = m; else hi = m;
                         }
                         float hz = lo, hy = sy + hz * VIEW_TAN;
-                        if (hz < 0.02f * Hp) { sh += 0.75f; continue; }
+                        if (hz < 0.02f * Hp || layer == 2) { sh += layer == 1 ? 0.0f : 0.75f; continue; }
                         const float e = 0.3f;
                         float rib = 0.0f;
                         int zone = 0;

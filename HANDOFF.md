@@ -29,3 +29,8 @@ Bild: `cmake -B build -DOBM_SNAPSHOT=ON && cmake --build build --target ObmShot`
 - Engine: SEM-Filter mit OTA-Abrundung und Dioden-gedämpfter Resonanz; FINISH (Exciter aus HOLYMOLY), VCM (40 %); langsamer Drift; HOST SYNC: Sequencer wartet bei gestoppter DAW; FL-Schließen: gerenderte Bilder mit dem letzten Editor frei (SharedResourcePointer).
 - STUDIO-Ansicht (src/StudioView.*), Knopf STUDIO auf der Leiste unten, Wahl im Projekt gespeichert; Bild `STUDIO=1` mit ObmShot.
 - Nächster Schritt: Tom prüft Windows-Testbuild; Manual (content.py) um STUDIO/VCM/FINISH ergänzen; bei „raus“ `hold` entfernen, danach Homepage-PR #118 mergen.
+
+## Stand 12.12.2026, 12:40
+- Panel wie das OB-6 Desktop (1680 x 636), Knöpfe nach Fotos (breite Rillen, weißer Strich), HOLYMOLYs feiner Pulverlack mit Lampe, Knopfschatten weich und ungeschnitten (Schatten im Panelbild, Knopf ohne Schatten), jede Taste mit eigener Lage (gedreht/versetzt/eingedrückt), Programmtasten hoch wie PROBLEM 6, PREV/NEXT unter WRITE/GLOBALS/PROGRAM, Name in Krona One "Sonnenuntergang".
+- Klang: OTA-Integratoren etwas härter und leicht unsymmetrisch (SEM-Fizz), Mixer heiß mit geraden Obertönen, Filter driftet mit DETUNE; VCM-Standard 60; Brass und Pad neu (Oberheim-Art: zwei Sägezähne, breit, lose, VCM hoch, kein Chorus).
+- Nächster Schritt: Tom testet die Windows-Version; dann `hold` weg, Homepage-PR #118 nach komplettem Release mergen.

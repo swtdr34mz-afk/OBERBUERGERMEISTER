@@ -33,28 +33,32 @@ Program make(const Def &d)
 std::vector<Def> signatureDefs()
 {
     return {
-        /* POLY: the OB brass. Two saws a few cents apart and loose (DETUNE, VINTAGE), the sub for the chest, TRACK
-         * half; the filter envelope opens on a soft attack and settles high (the swell of a section), velocity on
-         * both envelopes (play harder: brighter and louder); a touch of distortion, the chorus thin, a hall behind */
+        /* POLY: the 80s OB brass. Two saws a good way apart (VCO 2 13 cents up) and loose: DETUNE high so every
+         * voice drifts on its own, VINTAGE on, VCM high - six or twelve voice cards that each sound a little
+         * different, panned wide like the old Eight Voice's modules; the sub for the chest. The SEM filter low and a
+         * touch resonant (it bulks the sound out), TRACK half; its envelope a little slower than the loudness (the
+         * swell of a section), settling high; velocity on both (play harder: brighter and louder). Pressure opens it
+         * further. A little grit, no chorus (the width is the voices'), a short hall behind */
         {"SIG Rathaus Brass",
-         {{P_O1_SHAPE, 0}, {P_O2_SHAPE, 64}, {P_O2_DETUNE, 8}, {P_O1_LEVEL, 112}, {P_O2_LEVEL, 104}, {P_SUB, 34},
-          {P_CUTOFF, 420}, {P_RESO, 20}, {P_TRACK, TR_HALF}, {P_FE_ATT, 40}, {P_FE_DEC, 74}, {P_FE_SUS, 66},
-          {P_FE_REL, 64}, {P_FE_AMT, 62}, {P_FE_VEL, 1}, {P_AE_ATT, 22}, {P_AE_DEC, 72}, {P_AE_SUS, 114},
-          {P_AE_REL, 66}, {P_AE_VEL, 1}, {P_LFO_FREQ, 54}, {P_VINTAGE, 30}, {P_VINTAGE_MODE, 1}, {P_DIST, 14},
-          {P_FX_ON, 1}, {P_FXA_TYPE, FX_CHO}, {P_FXA_MIX, 34}, {P_FXA_P1, 26}, {P_FXA_P2, 46}, {P_FXB_TYPE, FX_HAL},
-          {P_FXB_MIX, 24}, {P_FXB_P1, 58}, {P_FXB_P2, 44}, {P_SPREAD, 64}, {P_AT_AMT, 30}}},
-        /* PAD: two pulses breathing - the LFO slow on both pulse widths (the string ensemble's motion), VCO 2 an
-         * octave up and a few cents flat, the filter a little into the notch (air in the middle); slow attacks on
-         * both envelopes (it blooms) and a long release; the third phaser (the original's) and the one generous
-         * reverb */
+         {{P_O1_SHAPE, 0}, {P_O2_SHAPE, 64}, {P_O2_DETUNE, 13}, {P_O1_LEVEL, 116}, {P_O2_LEVEL, 112}, {P_SUB, 26},
+          {P_CUTOFF, 400}, {P_RESO, 30}, {P_TRACK, TR_HALF}, {P_FE_ATT, 42}, {P_FE_DEC, 72}, {P_FE_SUS, 70},
+          {P_FE_REL, 62}, {P_FE_AMT, 70}, {P_FE_VEL, 1}, {P_AE_ATT, 20}, {P_AE_DEC, 72}, {P_AE_SUS, 118},
+          {P_AE_REL, 62}, {P_AE_VEL, 1}, {P_LFO_FREQ, 54}, {P_VINTAGE, 50}, {P_VINTAGE_MODE, 1}, {P_VCM, 85}, {P_DIST, 18},
+          {P_FX_ON, 1}, {P_FXA_TYPE, FX_OFF}, {P_FXB_TYPE, FX_HAL}, {P_FXB_MIX, 20}, {P_FXB_P1, 50}, {P_FXB_P2, 46},
+          {P_SPREAD, 100}, {P_AT_AMT, 34}}},
+        /* PAD: the OB pad as on the records - two saws detuned against each other, VCO 2 an octave up and quieter
+         * (the shimmer), the sub under; the SEM filter half open and resonant enough to sing, the mode a little
+         * towards the notch (the hollow, airy middle only an SEM does); the filter envelope opens slowly and stays
+         * (it blooms), a slow LFO breathes on the cutoff; loose tuning, every voice its own card, wide. No chorus:
+         * the voices make the width; a long hall */
         {"SIG Amtsblatt Pad",
-         {{P_O1_SHAPE, 127}, {P_O1_PW, 40}, {P_O2_SHAPE, 112}, {P_O2_PW, 84}, {P_O2_FREQ, 12}, {P_O2_DETUNE, -9},
-          {P_O1_LEVEL, 110}, {P_O2_LEVEL, 74}, {P_NOISE, 6}, {P_CUTOFF, 600}, {P_RESO, 26}, {P_FMODE, 18},
-          {P_TRACK, TR_HALF}, {P_FE_ATT, 86}, {P_FE_DEC, 92}, {P_FE_SUS, 60}, {P_FE_REL, 86}, {P_FE_AMT, 26},
-          {P_AE_ATT, 78}, {P_AE_DEC, 82}, {P_AE_SUS, 120}, {P_AE_REL, 88}, {P_LFO_FREQ, 30}, {P_LFO_AMT, 22},
-          {P_LFO_VCO1, 0}, {P_LFO_VCO2, 0}, {P_LFO_PW1, 1}, {P_LFO_PW2, 1}, {P_VINTAGE, 40}, {P_VINTAGE_MODE, 1},
-          {P_DIST, 6}, {P_FX_ON, 1}, {P_FXA_TYPE, FX_PH3}, {P_FXA_MIX, 44}, {P_FXA_P1, 16}, {P_FXA_P2, 70},
-          {P_FXB_TYPE, FX_HAL}, {P_FXB_MIX, 44}, {P_FXB_P1, 84}, {P_FXB_P2, 62}, {P_SPREAD, 100}, {P_AT_AMT, 24}}},
+         {{P_O1_SHAPE, 0}, {P_O2_SHAPE, 64}, {P_O2_FREQ, 12}, {P_O2_DETUNE, -11}, {P_O1_LEVEL, 118}, {P_O2_LEVEL, 92},
+          {P_SUB, 22}, {P_CUTOFF, 520}, {P_RESO, 46}, {P_FMODE, 20}, {P_TRACK, TR_HALF}, {P_FE_ATT, 74},
+          {P_FE_DEC, 96}, {P_FE_SUS, 74}, {P_FE_REL, 84}, {P_FE_AMT, 36}, {P_AE_ATT, 66}, {P_AE_DEC, 86},
+          {P_AE_SUS, 122}, {P_AE_REL, 86}, {P_LFO_FREQ, 26}, {P_LFO_AMT, 10}, {P_LFO_SHAPE, LS_SINE},
+          {P_LFO_VCO1, 0}, {P_LFO_VCO2, 0}, {P_LFO_FFREQ, 1}, {P_VINTAGE, 56}, {P_VINTAGE_MODE, 1}, {P_VCM, 90},
+          {P_DIST, 10}, {P_FX_ON, 1}, {P_FXA_TYPE, FX_OFF}, {P_FXB_TYPE, FX_HAL}, {P_FXB_MIX, 34}, {P_FXB_P1, 80},
+          {P_FXB_P2, 56}, {P_SPREAD, 118}, {P_AT_AMT, 24}}},
         /* BASS: a saw and a square an octave down with the sub under them, TRACK full; the filter's envelope short and
          * hard with velocity (the pluck), resonance halfway, VCO 2 growling into the cutoff through X-MOD; the
          * distortion for the grit, portamento only when played legato; a small room, nothing more */

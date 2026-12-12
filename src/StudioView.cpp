@@ -646,7 +646,7 @@ void StudioView::build()
     }
 
     /* ---- row 1: the oscillators, the mixer, the filter, its envelope, the loudness envelope */
-    const float Y1 = 74, H1 = 284;
+    const float Y1 = 96, H1 = 310;
     {
         float x = 18;
         card(x, Y1, 392, H1, "01", "OSCILLATORS", CY);
@@ -693,7 +693,7 @@ void StudioView::build()
     tog(1608 + 318, Y1 + 120, 70, P(P_AE_VEL), "VELO", CY);
 
     /* ---- row 2: the LFO, X-MOD, the aftertouch, the effects, the voice */
-    const float Y2 = 368, H2 = 284;
+    const float Y2 = 430, H2 = 316;
     auto dests = [&](float x, float y, std::initializer_list<std::pair<int, const char *>> d, Colour c) {
         int i = 0;
         for (auto &[p, l] : d) {

@@ -65,12 +65,13 @@ V3 albedo(Tone t, float var)
 /* the knob as a height field (pixels, centred on its axis) */
 struct KnobShape {
     float R, H, ribs, ribDepth, turn, dish, rTop, rShoulder;
-    float skirt = 0.0f, rBody = 1.0f;          /* (the Rev2's: a polished chrome skirt round the foot, skirt its height
+    float skirt = 0.0f, rBody = 1.0f;
+    bool broad = false;          /* (the Rev2's: a polished chrome skirt round the foot, skirt its height
                                                   (of H), the black body rBody of R above it) */
     float body(float r, float th, float Rk, float *rib) const
     {
         float s = 0.5f + 0.5f * std::cos(ribs * (th - turn));
-        s = s * s * (3.0f - 2.0f * s);
+        s = broad ? std::sqrt(s) : s * s * (3.0f - 2.0f * s);   /* (broad: rounded crests, narrow grooves) */
         if (rib) *rib = s;
         float Rw = Rk * (1.0f - ribDepth * (1.0f - s)), Rs = Rw * rShoulder, Rt = Rk * rTop;
         const float side = 0.86f;
@@ -561,8 +562,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
         if (tone == BLACK) {                                   /* (the OB-6 knob: tall, all black, fine flutes to the top,
                                                                   a slight taper, a flat matte top with a soft edge) */
             k.cap = false;
-            k.ribs = 34.0f;
-            k.ribDepth = 0.04f;
+            k.ribs = (float)KNOB_FLUTES;           /* (the photo's: about fourteen broad, rounded flutes, narrow grooves) */
+            k.ribDepth = 0.075f;
+            k.broad = true;
             k.rTop = 0.76f;
             k.rShoulder = 0.88f;
             k.dish = 0.0f;
@@ -812,6 +814,32 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
 }
 
 /* the OB-6's mark: a small white dot printed near the top's rim (where the line would end), its own knob's jitter */
+
+
+/* the white line down the OB-6 knob's side under its dot: from the top's rim to the foot, seen only where the side faces
+   us (the front half), a little worn */
+void knobStripe(juce::Graphics &g, juce::Rectangle<float> r, int seed, float ang)
+{
+    using namespace juce;
+    const float d = jmin(r.getWidth(), r.getHeight()), R = knobR(d), H = R * KNOB_TALL;
+    float jdx, jdy, jsz, jrot;
+    knobJitter(seed, d, jdx, jdy, jsz, jrot);
+    const float a = ang + jrot - MathConstants<float>::halfPi;   /* (0: the dot at the top: the line at the back) */
+    const float fy = std::sin(a);                                 /* (1: facing us) */
+    if (fy < -0.05f)
+        return;
+    const Point<float> c = r.getCentre().translated(jdx, jdy);
+    const float rTop = R * 0.88f * jsz, rFoot = R * 0.97f * jsz;
+    Point<float> p0(c.x + std::cos(a) * rTop, c.y - H * VIEW_TAN + std::sin(a) * rTop);
+    Point<float> p1(c.x + std::cos(a) * rFoot, c.y + std::sin(a) * rFoot);
+    const float vis = jlimit(0.0f, 1.0f, (fy + 0.05f) * 3.0f);
+    const float lit = 0.75f + 0.25f * std::cos(a - std::atan2(LY, LX) - MathConstants<float>::pi);
+    Path line;
+    line.startNewSubPath(p0);
+    line.lineTo(p1);
+    g.setColour(Colour(0xffd8d6d0).withAlpha(0.85f * vis * lit));
+    g.strokePath(line, PathStrokeType(jmax(1.0f, d * 0.022f), PathStrokeType::mitered, PathStrokeType::butt));
+}
 
 /* the wear on a knob's top that turns with it: a thumb's dull shine off the middle, a smudge, now and then a fine
    scuff, two or three specks of dust. Drawn round the top's centre, turned by ang; the lamp's light stays put (it is

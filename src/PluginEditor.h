@@ -17,7 +17,7 @@ class StudioView;
 class ObmPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 2020, H = 664;
+    static constexpr int W = 1680, H = 636;
     explicit ObmPanel(ObmProcessor &);
     ~ObmPanel() override;
     void paint(juce::Graphics &) override;

@@ -1081,17 +1081,29 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                                                                        cur[SM_XF] != 0.0f || cur[SM_XV] != 0.0f);
     const float steal = 1.0f / (0.0045f * sr);
     const float fmax = 0.33f * fos, wk = PI / fos;
-    /* the SEM's filter: a 2-pole state-variable (Simper's), the band state rounding off as the SEM's does; it rings
-       but stays a filter (the damping never under 0.06) */
+    /* the SEM's filter: a 2-pole state-variable (Simper's, zero-delay) with what makes the SEM sound as it does:
+       - its integrators are OTAs (CA3080): a hot signal bends them, the filter slows and rounds off (tanh slope,
+         taken at the last state, the "pivot");
+       - its resonance is a pot to ground with diodes across the band path: the louder the band, the more damping,
+         so the peak rings and sings but never runs away (no self-oscillation, as the manual says) and a quiet
+         input rings more than a loud chord */
     auto svf = [&v](float x, float g, float k, float &lp, float &bp, float &hp) {
-        float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1;
-        float v3 = x - v.s2, v1 = a1 * v.s1 + a2 * v3, v2 = v.s2 + g * v1;
+        float u = (x - k * v.s1 - v.s2) * 0.25f;
+        float sl = std::fabs(u) < 1e-6f ? 1.0f : softT(u) / u;     /* (the OTA's slope at the pivot) */
+        float b = v.s1 * 0.3f;
+        float kk = k + 0.25f * b * b / (1.0f + b * b);              /* (the diodes: damping grows with the band) */
+        float gg = g * sl;
+        float a1 = 1.0f / (1.0f + gg * (gg + kk)), a2 = gg * a1;
+        float v3 = x - v.s2, v1 = a1 * v.s1 + a2 * v3, v2 = v.s2 + gg * v1;
         v.s1 = 2.0f * v1 - v.s1;
         v.s2 = 2.0f * v2 - v.s2;
-        v.s1 = 2.2f * softT(v.s1 * (1.0f / 2.2f));
+        if (std::fabs(v.s1) > 5.0f) {                               /* (the op-amps' rails, only near them) */
+            float m = std::fabs(v.s1) - 5.0f;
+            v.s1 = std::copysign(5.0f + 3.0f * softT(m * (1.0f / 3.0f)), v.s1);
+        }
         lp = v2;
         bp = v1;
-        hp = x - k * v1 - v2;
+        hp = x - kk * v1 - v2;
     };
     OWave w1, w2;
     float amax = 0.0f;

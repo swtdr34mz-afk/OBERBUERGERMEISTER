@@ -5,6 +5,8 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+
+## 1.0.2
 - SIG Rathaus Brass: cleaner and tighter (less voice spread, no distortion)
 
 ## 1.0.1

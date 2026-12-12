@@ -34,3 +34,11 @@ Bild: `cmake -B build -DOBM_SNAPSHOT=ON && cmake --build build --target ObmShot`
 - Panel wie das OB-6 Desktop (1680 x 636), Knöpfe nach Fotos (breite Rillen, weißer Strich), HOLYMOLYs feiner Pulverlack mit Lampe, Knopfschatten weich und ungeschnitten (Schatten im Panelbild, Knopf ohne Schatten), jede Taste mit eigener Lage (gedreht/versetzt/eingedrückt), Programmtasten hoch wie PROBLEM 6, PREV/NEXT unter WRITE/GLOBALS/PROGRAM, Name in Krona One "Sonnenuntergang".
 - Klang: OTA-Integratoren etwas härter und leicht unsymmetrisch (SEM-Fizz), Mixer heiß mit geraden Obertönen, Filter driftet mit DETUNE; VCM-Standard 60; Brass und Pad neu (Oberheim-Art: zwei Sägezähne, breit, lose, VCM hoch, kein Chorus).
 - Nächster Schritt: Tom testet die Windows-Version; dann `hold` weg, Homepage-PR #118 nach komplettem Release mergen.
+
+
+## Stand 12.12.2026, nachmittags
+- Akkord-Verzerrung behoben: Ausgangskette sauber (VCA/Ausgang als Knie statt tanh, FINISH-Konsole viel leichter,
+  Guard = Limiter mit 0,8 ms Attack / 150 ms Release statt Waveshaper, VOICE_GAIN 0.16). Messung (Probe lin3, Pegel
+  unter dem Limiter): 5-Ton-Akkord -56 dB Nichtlinearität (vorher -31 dB).
+- Tasten: nur noch ca. jede 3./4. leicht verdreht/versetzt, Schattierung (gedrückt) bleibt.
+- Nächster Schritt: Toms Test der neuen Windows-Version; PR #1 bleibt auf hold bis "raus".

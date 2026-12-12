@@ -1414,7 +1414,7 @@ void Panel::build()
             pb->fw = 34.0f;
             pb->fh = 30.0f;
         }
-        button(1256, BR,
+        button(1266, BR,
                [this] {
                    if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: WRITE ties) */
                        proc.command(ObmProcessor::C_TIE);
@@ -1423,8 +1423,8 @@ void Panel::build()
                    writeDialog();
                },
                [] { return false; });
-        button(1318, BR, [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; });
-        button(1386, BR,
+        button(1326, BR, [this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; });
+        button(1388, BR,
                [this] {
                    if (proc.recording.load() && !proc.value(P_SEQ_PLAY)) {   /* (recording: PROGRAM puts a rest) */
                        proc.command(ObmProcessor::C_REST);
@@ -1712,9 +1712,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         underB(764, BR, "TENS");
         for (int i = 0; i < 10; i++)
             label(progX(i), BR + 29.0f, String(i), 10.0f);
-        underB(1256, BR, "WRITE");
-        underB(1318, BR, "GLOBALS");
-        underB(1386, BR, "PROGRAM");
+        underB(1266, BR, "WRITE");
+        underB(1326, BR, "GLOBALS");
+        underB(1388, BR, "PROGRAM");
         {   /* the display's bezel */
             auto o = Rectangle<float>(OLX, OLY, OLW, OLH).expanded(5.0f);
             g.setColour(Colour(0xff0e0f11));

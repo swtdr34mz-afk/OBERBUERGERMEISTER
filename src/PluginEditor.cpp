@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (OBERBUERGERMEISTER; the panel's frame from F1VE) */
 #include "PluginEditor.h"
+#include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
@@ -25,14 +26,7 @@ constexpr double SHOW_FOR = 1.6;                 /* a touched control's value on
  * it; the value never changes. True: it was a right click (the control does nothing else with it). */
 static bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioParameter *p)
 {
-    if (!e.mods.isPopupMenu())
-        return false;
-    if (p)
-        if (auto *ed = c.findParentComponentOfClass<juce::AudioProcessorEditor>())
-            if (auto *ctx = ed->getHostContext())
-                if (auto menu = ctx->getContextMenuForParameter(p))
-                    menu->showNativeMenu(ed->getMouseXYRelative());
-    return true;
+    return swtd::MidiLearn::showMenu(c, e, p);   /* MIDI Learn / Forget MIDI, then the host's menu */
 }
 
 /* ------------------------------------------------------------------------------- a knob --- */

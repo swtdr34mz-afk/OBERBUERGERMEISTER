@@ -11,10 +11,13 @@
 #include "Engine.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
+#include "SwtdMidiLearn.h"
 
-class ObmProcessor : public juce::AudioProcessor
+class ObmProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     ObmProcessor();
     ~ObmProcessor() override = default;
 

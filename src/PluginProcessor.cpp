@@ -333,6 +333,9 @@ void ObmProcessor::handleMidi(const juce::MidiMessage &m)
         } else if (ch >= 2 && m.isNoteOff() && mpeHeld[ch] > 0) mpeHeld[ch]--;
     }
     engine.setMpe(mpeOn.load());
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, mpeOn.load() && ch >= 2))
+        return;
     if (m.isNoteOn()) {
         int n = juce::jlimit(0, 127, m.getNoteNumber() + 12 * transpose);
         if (!held[n]) {
@@ -534,6 +537,7 @@ void ObmProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("OBMPROGRAM");
     programToXml(currentProgram(), *pg);
@@ -557,6 +561,7 @@ void ObmProcessor::setStateInformation(const void *data, int sizeInBytes)
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
     uiView = (int)state.getProperty("uiView", 0);
     mpeOn = (bool)state.getProperty("mpe", false);
+    midiLearn.load(state, *this);
     apvts.replaceState(state);
     if (hasProg) {
         /* the parameters came with the state; the sequence, chord and name with the program */

@@ -5,6 +5,7 @@
  * names in a 5x7 dot matrix, each section a lit frame with its title in a gap of its top line. Segments that are
  * off stay faintly there, as on real glass. */
 #include "StudioView.h"
+#include "SwtdMidiLearn.h"
 #include <array>
 #include <cmath>
 
@@ -170,14 +171,7 @@ void frame(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &titl
 
 bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioParameter *p)
 {
-    if (!e.mods.isPopupMenu())
-        return false;
-    if (p != nullptr)
-        if (auto *ed = c.findParentComponentOfClass<juce::AudioProcessorEditor>())
-            if (auto *ctx = ed->getHostContext())
-                if (auto menu = ctx->getContextMenuForParameter(p))
-                    menu->showNativeMenu(ed->getMouseXYRelative());
-    return true;
+    return swtd::MidiLearn::showMenu(c, e, p);   /* MIDI Learn / Forget MIDI, then the host's menu */
 }
 /* a parameter set by the panel's way (int steps), with its gesture */
 struct Edit {

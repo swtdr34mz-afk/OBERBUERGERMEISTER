@@ -32,7 +32,7 @@ enum TkFx { TK_DELAY, TK_BBD, TK_TAPE1, TK_TAPE2, TK_CHORUS, TK_FLANGER, TK_PHAS
 /* a delay line of a power of two, read at a fractional distance (cubic) */
 struct DLine {
     std::vector<float> b;
-    int n = 1, w = 0;
+    int n = 1, w = 0, fill = 0;   /* fill: samples written since the last clear (older ones count as silence) */
     void alloc(int len)
     {
         n = 1;
@@ -40,18 +40,18 @@ struct DLine {
             n <<= 1;
         b.assign((size_t)n, 0.0f);
         w = 0;
+        fill = 0;
     }
-    void clear()
-    {
-        std::fill(b.begin(), b.end(), 0.0f);
-        w = 0;
-    }
+    /* no loop over the buffer (MBs at high rates, in the middle of the audio): what was there is just not read */
+    void clear() { fill = 0; }
     inline void push(float x)
     {
         b[(size_t)w] = x;
         w = (w + 1) & (n - 1);
+        if (fill < n)
+            fill++;
     }
-    inline float tap(int d) const { return b[(size_t)((w - 1 - d) & (n - 1))]; }
+    inline float tap(int d) const { return d >= 0 && d < fill ? b[(size_t)((w - 1 - d) & (n - 1))] : 0.0f; }
     inline float read(float d) const                 /* d samples back (>= 1), Hermite */
     {
         d = clampf(d, 1.0f, (float)(n - 4));

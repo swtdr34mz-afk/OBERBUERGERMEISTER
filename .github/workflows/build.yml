@@ -241,7 +241,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          ditto -x -k OBERBUERGERMEISTER-macOS.zip .
+          z=$(ls OBERBUERGERMEISTER-*macOS.zip | head -1); ditto -x -k "$z" .
           d=OBERBUERGERMEISTER-macOS
           uname -m; lipo -info "$d/OBERBUERGERMEISTER.vst3/Contents/MacOS/OBERBUERGERMEISTER"
           codesign --verify --deep --strict "$d/OBERBUERGERMEISTER.vst3"

@@ -1821,7 +1821,7 @@ ObmEditor::ObmEditor(ObmProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, "OBERBÜRGERMEISTER");
     addAndMakeVisible(help);
-    help.place(0.690f, 0.962f, 0.019f);
+    help.place(0.692f, 0.962f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     studio = std::make_unique<StudioView>(proc, panel);
     addChildComponent(*studio);
@@ -1874,7 +1874,7 @@ void ObmEditor::resized()
     }
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
-    help.place(0.690f, 0.962f, 0.019f);
+    help.place(0.692f, 0.962f, 0.016f);
     float s = (float)getWidth() / (float)ObmPanel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)

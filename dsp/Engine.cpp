@@ -1032,9 +1032,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         v.p2 = v.t2;
     float bendS = ctl[0] * (float)P[P_PB_RANGE] + (mpe && v.ch >= 2 ? v.mbend * 48.0f : 0.0f);
     float k2 = P[P_O2_KEY] ? v.p2 : 60.0f;
-    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet + vcm[v.idx].cents) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f) +
+    float n1 = v.p1 + (float)P[P_O1_FREQ] + tuneSemis + (c1 + v.uniDet + swtd_vcm_cents(&vcm[v.idx], v.p1)) * 0.01f + bendS + (P[P_LFO_VCO1] ? lPitch : 0.0f) +
                (P[P_AT_VCO1] ? atA * 12.0f : 0.0f);
-    float n2 = k2 + (float)P[P_O2_FREQ] + (float)P[P_O2_DETUNE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f + vcm[v.idx].cents) * 0.01f +
+    float n2 = k2 + (float)P[P_O2_FREQ] + (float)P[P_O2_DETUNE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f + swtd_vcm_cents(&vcm[v.idx], k2)) * 0.01f +
                (P[P_O2_KEY] ? bendS : 0.0f) + (P[P_LFO_VCO2] ? lPitch : 0.0f) + (P[P_AT_VCO2] ? atA * 12.0f : 0.0f);
     /* the rate everything here runs at: HIGH 4x, ECO 2x (each halved from 88.2 kHz up) */
     int os = quality ? 4 : 2;

@@ -5,6 +5,7 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 
 ## 1.0.12
 - New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->

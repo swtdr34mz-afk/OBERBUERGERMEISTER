@@ -5,6 +5,7 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- Fix (Mac): the WRITE name field takes spaces and Cmd+V paste in Reaper
 
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->

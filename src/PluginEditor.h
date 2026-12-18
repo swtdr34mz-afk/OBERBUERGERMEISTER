@@ -110,9 +110,11 @@ private:
     juce::SharedResourcePointer<f5ui::UiResources> resources;   // (before the panel: freed after it)
     /* the rendered knobs', buttons' and panels' pictures: freed with the last editor (no images left in statics when
        the host unloads the plugin - FL Studio hung on closing otherwise) */
+public:   /* (the processor keeps it alive while the plugin is loaded) */
     struct Rendered {
         ~Rendered() { rvart::releaseRendered(); }
     };
+private:
     juce::SharedResourcePointer<Rendered> rendered;
     ObmPanel panel;
     szoom::Driver zoom{*this, panel, (float)ObmPanel::W, (float)ObmPanel::H, f5ui::col::legend, f5ui::col::legend, &panel.sharp};   /* (the section zoom) */

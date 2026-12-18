@@ -596,7 +596,7 @@ void ObmProcessor::setStateInformation(const void *data, int sizeInBytes)
 namespace { struct UiKeep {
     juce::SharedResourcePointer<swtdkeep::Face> r0;
     juce::SharedResourcePointer<f5ui::UiResources> r1;
-    juce::SharedResourcePointer<Rendered> r2;
+    juce::SharedResourcePointer<ObmEditor::Rendered> r2;
 };
 
 } // namespace

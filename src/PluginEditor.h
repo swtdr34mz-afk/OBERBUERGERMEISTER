@@ -13,6 +13,8 @@
 #include "SectionZoom.h"
 #include "Welcome.h"
 
+namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
+
 class StudioView;
 class ObmPanel : public juce::Component, private juce::Timer
 {
@@ -86,6 +88,8 @@ private:
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Live *> live;
     juce::Image background;
+    juce::SharedResourcePointer<swtdkeep::Face> keptFace;   /* (kept while the plugin is loaded) */
+    bool keptTried = false;
     float backgroundScale = 0.0f;
     std::vector<double> taps;
     juce::Component::SafePointer<juce::AlertWindow> dialog;

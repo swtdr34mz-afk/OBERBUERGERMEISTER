@@ -5,6 +5,7 @@
  * names in a 5x7 dot matrix, each section a lit frame with its title in a gap of its top line. Segments that are
  * off stay faintly there, as on real glass. */
 #include "StudioView.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include <array>
 #include <cmath>
@@ -176,8 +177,8 @@ bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioPa
 /* a parameter set by the panel's way (int steps), with its gesture */
 struct Edit {
     juce::RangedAudioParameter *p;
-    explicit Edit(juce::RangedAudioParameter *q) : p(q) { if (p) p->beginChangeGesture(); }
-    ~Edit() { if (p) p->endChangeGesture(); }
+    explicit Edit(juce::RangedAudioParameter *q) : p(q) { if (p) swtd::gestureBegin(p); }
+    ~Edit() { if (p) swtd::gestureEnd(p); }
 };
 int lo(juce::RangedAudioParameter *p) { return (int)p->getNormalisableRange().start; }
 int hi(juce::RangedAudioParameter *p) { return (int)p->getNormalisableRange().end; }
@@ -239,7 +240,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         auto *p = target();
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (!p || !d) return;
         Edit ed(p);
         setI(p, ival(p) + d * (hi(p) - lo(p) > 200 ? 4 : 1));
@@ -295,7 +296,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         auto *p = target();
-        int d = w.deltaY > 0 ? -1 : w.deltaY < 0 ? 1 : 0;
+        int d = (-swtd::wheelSteps(this, w));
         if (!p || !d) return;
         Edit ed(p);
         setI(p, ival(p) + d);

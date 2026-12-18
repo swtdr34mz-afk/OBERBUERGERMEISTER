@@ -13,6 +13,8 @@
 #include "SectionZoom.h"
 #include "Welcome.h"
 
+namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
+
 class StudioView;
 class ObmPanel : public juce::Component, private juce::Timer
 {
@@ -86,6 +88,8 @@ private:
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Live *> live;
     juce::Image background;
+    juce::SharedResourcePointer<swtdkeep::Face> keptFace;   /* (kept while the plugin is loaded) */
+    bool keptTried = false;
     float backgroundScale = 0.0f;
     std::vector<double> taps;
     juce::Component::SafePointer<juce::AlertWindow> dialog;
@@ -106,9 +110,11 @@ private:
     juce::SharedResourcePointer<f5ui::UiResources> resources;   // (before the panel: freed after it)
     /* the rendered knobs', buttons' and panels' pictures: freed with the last editor (no images left in statics when
        the host unloads the plugin - FL Studio hung on closing otherwise) */
+public:   /* (the processor keeps it alive while the plugin is loaded) */
     struct Rendered {
         ~Rendered() { rvart::releaseRendered(); }
     };
+private:
     juce::SharedResourcePointer<Rendered> rendered;
     ObmPanel panel;
     szoom::Driver zoom{*this, panel, (float)ObmPanel::W, (float)ObmPanel::H, f5ui::col::legend, f5ui::col::legend, &panel.sharp};   /* (the section zoom) */

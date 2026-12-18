@@ -5,6 +5,8 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+
+## 1.4
 - Fix (Mac): the WRITE name field takes spaces and Cmd+V paste in Reaper
 
 ## 1.3

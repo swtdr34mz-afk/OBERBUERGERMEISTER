@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (OBERBUERGERMEISTER) */
 #include "Params.h"
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -141,9 +142,28 @@ const char *fxKnobName(int t, int k)
     return FXKNOB_NAME[t][k];
 }
 
+/* a knob that morphs through waves (names at even steps): the name at a step, "A > B 40%" between two */
+static void morphText(const char *const *w, int nw, float x, char *out, int n)
+{
+    x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+    float k = x * (float)(nw - 1);
+    int a = (int)k;
+    if (a > nw - 2) a = nw - 2;
+    int pct = (int)std::lround((k - (float)a) * 100.0f);
+    if (pct <= 0) std::snprintf(out, (size_t)n, "%s", w[a]);
+    else if (pct >= 100) std::snprintf(out, (size_t)n, "%s", w[a + 1]);
+    else std::snprintf(out, (size_t)n, "%s > %s %d%%", w[a], w[a + 1], pct);
+}
+
 void paramText(int p, int v, char *out, int n, bool synced, int fxType)
 {
     const ParamDef &d = PARAMS[p];
+    if (p == P_O1_SHAPE || p == P_O2_SHAPE) {   /* VCO 1: SAW into PULSE; VCO 2: TRI into SAW into PULSE (OWave) */
+        static const char *const W1[2] = {"SAW", "PULSE"}, *const W2[3] = {"TRI", "SAW", "PULSE"};
+        if (p == P_O1_SHAPE) morphText(W1, 2, (float)v / 127.0f, out, n);
+        else morphText(W2, 3, (float)v / 127.0f, out, n);
+        return;
+    }
     switch (d.kind) {
     case K_SIGNED: std::snprintf(out, (size_t)n, v > 0 ? "+%d" : "%d", v); break;
     case K_CHOICE:

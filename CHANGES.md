@@ -5,6 +5,8 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+
+## 1.5
 - The VCO SHAPE knobs show the wave by name (VCO 1: SAW to PULSE, VCO 2: TRI, SAW, PULSE, and the mix in between) instead of a number. <!-- no-announce -->
 
 ## 1.4

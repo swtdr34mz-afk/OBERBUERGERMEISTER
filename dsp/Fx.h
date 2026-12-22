@@ -24,6 +24,7 @@
 #include "Dsp.h"
 #include "Params.h"
 #include <vector>
+#include "../common/swtd_delay.h"
 
 namespace f5
 {
@@ -282,6 +283,7 @@ private:
     bool init = false, wantOn = false, synced = false;
     int wantType = TK_BBD, type = TK_BBD;
     float tT = 0, tM = 0, tF = 0, sT = 0, sM = 0, sF = 0, xf = 0, bpm = 120, trackHz = 0, tail = 0;
+    float dDip = 1.0f;
     float dTime = 0.3f;                                   /* the delay's time, gliding (seconds: a tape's bend) */
     DLine dl[2], md[2];
     OnePole lp[2][3], hp[2][2];
@@ -424,12 +426,14 @@ private:
         bool tape = type == TK_TAPE1 || type == TK_TAPE2;
         float kt = type == TK_DELAY ? 0.00045f : 0.00012f;
         kt = 1.0f - std::pow(1.0f - kt, 44100.0f / sr);
-        dTime += (t - dTime) * kt;
+        float dGain = 1.0f;
+        if (type == TK_DELAY) dGain = swtd_dl_move(&dTime, &dDip, t, kt, 1.0f / sr, sr);   /* (a jump dips and is there: no chirp, no bent echo) */
+        else dTime += (t - dTime) * kt;
         float fbk = minf(sF * 1.04f, 0.985f), d, w;
         mixDW(sM, d, w);
         float D = dTime * sr;
         if (type == TK_DELAY) {                             /* ping-pong: in on the left, across with each repeat */
-            float a = dl[0].read(D), b = dl[1].read(D);
+            float a = dl[0].read(D) * dGain, b = dl[1].read(D) * dGain;
             dl[0].push(0.5f * (x0 + x1) + b * fbk);
             dl[1].push(a * fbk);
             yl = x0 * d + a * w;

@@ -10,6 +10,7 @@
 #include "StudioView.h"
 #include "ui/P6Parts.h"
 #include "ui/Render.h"
+#include "../common/SwtdPicture.h"
 
 using namespace f5ui;
 using namespace f5;
@@ -1791,7 +1792,7 @@ void Panel::paint(juce::Graphics &g)
     }
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
@@ -1905,7 +1906,7 @@ juce::StringArray ObmPanel::layoutProblems()
 {
     juce::StringArray out;
     {   /* (the background drawn once: its lines recorded) */
-        juce::Image im(juce::Image::RGB, 8, 8, true);
+        juce::Image im = swtd::picture(juce::Image::RGB, 8, 8, true);
         juce::Graphics g(im);
         g.addTransform(juce::AffineTransform::scale(8.0f / (float)W));
         paintBackgroundRaw(g, 1.0f);

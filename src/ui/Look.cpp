@@ -4,6 +4,7 @@
 #include "Look.h"
 #include "BinaryData.h"
 #include <map>
+#include "../../common/SwtdPicture.h"
 
 namespace f5ui
 {
@@ -28,7 +29,7 @@ static Store &get()
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         store->name = juce::Typeface::createSystemTypefaceFor(BinaryData::KronaOneRegular_ttf, BinaryData::KronaOneRegular_ttfSize);
-        store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->tag = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     }
     return *store;
 }
@@ -110,8 +111,8 @@ static KGeo knobGeo(juce::Rectangle<float> r, KnobKind kind)
 /* the small knobs are a photo of a real Take 5's knob (res/knob-take5.png, cut out): its foot circle and cap in the
  * picture's fractions, so the drawn pointer and the wear sit where the photo's cap and skirt are */
 static constexpr float SPR_FX = 0.5f, SPR_FY = 0.5f, SPR_R = 0.4776f;
-static juce::Image knobPhoto() { return juce::ImageCache::getFromMemory(BinaryData::knobtake5_png, BinaryData::knobtake5_pngSize); }
-static juce::Image cutoffPhoto() { return juce::ImageCache::getFromMemory(BinaryData::cutofftake5_png, BinaryData::cutofftake5_pngSize); }
+static juce::Image knobPhoto() { return swtd::soft(juce::ImageCache::getFromMemory(BinaryData::knobtake5_png, BinaryData::knobtake5_pngSize)); }
+static juce::Image cutoffPhoto() { return swtd::soft(juce::ImageCache::getFromMemory(BinaryData::cutofftake5_png, BinaryData::cutofftake5_pngSize)); }
 static juce::Image photoOf(const KGeo &G) { return G.big ? cutoffPhoto() : knobPhoto(); }
 static juce::Rectangle<float> photoRect(const KGeo &G)
 {
@@ -200,7 +201,7 @@ void drawKnob(juce::Graphics &g, juce::Rectangle<float> r, KnobKind kind, bool s
          * upper left lies on the lip as a soft glow that swells and fades with its curve, no edge anywhere */
         const float dens = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
         const int n = jmax(8, (int)std::ceil(rb * 2.0f * dens));
-        Image im(Image::ARGB, n, n, true);
+        Image im = swtd::picture(Image::ARGB, n, n, true);
         {
             Image::BitmapData bd(im, Image::BitmapData::writeOnly);
             const float px = 2.0f * rb / (float)n, lamp = -2.36f;
@@ -601,7 +602,7 @@ static juce::Image makeCoat(float sc, float strength)
                         h[(size_t)(((y % T + T) % T) * T + ((x % T + T) % T))] += amp * std::exp(-e);
                 }
         }
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
     const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
@@ -873,7 +874,7 @@ static juce::Image hmMakeCoat(float sc)
     const int T = 512;
     Random rnd(7719);
     auto h = hmCoatHeight(sc, rnd);
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
     const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
@@ -910,7 +911,7 @@ static juce::Image hmMakeGlint(float tileSc, int W, int H)
             nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
             nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
         }
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float Wf = (float)W, Hf = (float)H;
     /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
@@ -1178,7 +1179,7 @@ juce::Image makeSheen(int w, int h, float density)
 {
     using namespace juce;
     const int W = jmax(1, (int)std::ceil((float)w * density)), H = jmax(1, (int)std::ceil((float)h * density));
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     uint32_t seed = 0x9e3779b9u;
     auto rnd = [&seed] {
@@ -1306,7 +1307,7 @@ void drawKnobLight(juce::Graphics &g, juce::Rectangle<float> r, KnobKind kind, f
         float a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
         return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
     };
-    Image im(Image::ARGB, n, n, true);
+    Image im = swtd::picture(Image::ARGB, n, n, true);
     {
         Image::BitmapData bd(im, Image::BitmapData::writeOnly);
         const float px = 2.0f * G.rs / (float)n;

@@ -7,6 +7,7 @@
  * A failure exits non-zero. */
 #include "Engine.h"
 #include "Presets.h"
+#include "stereo_check.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -503,6 +504,23 @@ int main()
         CHECK(sec < 4.0, "slower than real time");
     }
 
+    /* the BBD's echoes: left and right at the same time (a late right side combs in mono), and still wide */
+    {
+        Effect fx;
+        fx.prepare(48000.0f);
+        std::vector<float> eL(96000), eR(96000);
+        uint32_t sd = 1;
+        for (int i = 24000; i < 26400; i++)      /* 50 ms of noise, once the time has settled */
+            eL[(size_t)i] = eR[(size_t)i] = 0.3f * rndF(sd);
+        for (int i = 0; i < 96000; i += 16) {
+            fx.set(true, TK_BBD, 64.0f, 127.0f, 80.0f, false, 120.0f, 0.0f);
+            fx.process(&eL[(size_t)i], &eR[(size_t)i], 16);
+        }
+        const double late = rightLateMs(eL, eR, 48000, 26400, 60000);
+        const StereoCheck c = stereoCheck(eL, eR, 48000, 0, 26400);
+        std::printf("  echoes: right %.2f ms late, correlation %.2f\n", late, c.corr);
+        CHECK(std::fabs(late) < 0.05 && c.corr > 0.4 && c.corr < 0.97, "the echoes: %.2f ms apart, correlation %.2f", late, c.corr);
+    }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }

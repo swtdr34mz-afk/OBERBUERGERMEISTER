@@ -5,6 +5,7 @@ Discord post as they are; `[minor]` / `[major]` on a line for a bigger version s
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml).
 
 ## Unreleased
+- Turning a knob or automating it is smooth now: levels, effects and modulation amounts no longer move in small steps <!-- no-announce -->
 
 ## 1.9
 - The BBD echoes stay as loud in mono as in stereo: left and right now come at the same time, the width cancels out in mono. <!-- no-announce -->

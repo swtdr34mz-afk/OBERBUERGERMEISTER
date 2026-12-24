@@ -10,6 +10,7 @@
 #include <functional>
 #include <thread>
 #include <vector>
+#include "../../common/SwtdPicture.h"
 
 namespace rvart {
 namespace {
@@ -581,7 +582,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
         float scuff[3][4];
         for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) scuff[i][j] = vr.nextFloat();
         const int sd = seed;
-        Image img(Image::ARGB, jmax(1, W), jmax(1, W), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, W), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)W * 0.5f;
@@ -939,7 +940,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
             float o = std::sqrt(jmax(qx, 0.0f) * jmax(qx, 0.0f) + jmax(qy, 0.0f) * jmax(qy, 0.0f));
             return o + jmin(jmax(qx, qy), 0.0f) - br;
         };
-        Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;

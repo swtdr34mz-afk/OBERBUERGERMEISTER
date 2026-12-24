@@ -12,6 +12,7 @@
 #include "ui/Look.h"
 #include "SectionZoom.h"
 #include "Welcome.h"
+#include "../common/SwtdPicture.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
 
@@ -129,5 +130,6 @@ public:
     void showView(int v);                    /* 0: the panel, 1: STUDIO */
     ~ObmEditor() override;
 private:
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ObmEditor)
 };

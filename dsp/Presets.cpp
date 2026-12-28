@@ -6,6 +6,7 @@
  * Units: CUTOFF 0..1023 over ten octaves from 20 Hz (400 about 300 Hz, 600 1.3 kHz); FILTER ENV AMOUNT 127 is eight
  * octaves; an envelope's 60 about 90 ms, 80 half a second, 100 three seconds. */
 #include "Presets.h"
+#include "EnvReach.h"
 #include <cstdio>
 #include <utility>
 #include <vector>
@@ -98,6 +99,8 @@ std::vector<Program> build()
     v.push_back(init);
     for (auto &d : signatureDefs())
         v.push_back(make(d));
+    for (auto &p : v)   /* (made with the envelope's shorter reach: the same sound on the longer one) */
+        for (int i : {(int)P_FE_AMT}) p.p[i] = (int16_t)swtd_reach_upgrade(&ENV_REACH, (float)p.p[i]);
     return v;
 }
 const std::vector<Program> &all()

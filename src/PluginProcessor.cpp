@@ -11,6 +11,11 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == "fe_amt"; }
 
 using namespace f5;
 
@@ -223,6 +228,7 @@ void ObmProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
     x.setAttribute("version", 1);
+    swtd::reach::mark(x);
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
     juce::MemoryBlock mb(&p.seq, sizeof p.seq);
@@ -257,7 +263,7 @@ void ObmProcessor::loadUserPrograms()
     userCategories.clear();
     /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
     for (auto &e : swtd::presets::scan(programFolder(), "*.obm", {"OBERBUERGERMEISTER"}))
-        if (auto &f = e.file; auto xml = juce::XmlDocument::parse(f))
+        if (auto &f = e.file; auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(f), ENV_REACH, isEnvAmount))
             if (xml->hasTagName("OBMPROGRAM")) {
                 Program p;
                 if (programFromXml(*xml, p)) {
@@ -563,12 +569,13 @@ void ObmProcessor::getStateInformation(juce::MemoryBlock &destData)
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("OBMPROGRAM");
     programToXml(currentProgram(), *pg);
+    swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, destData);
 }
 
 void ObmProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, sizeInBytes), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType()))
         return;
     Program p;

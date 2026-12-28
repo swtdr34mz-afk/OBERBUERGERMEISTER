@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (OBERBUERGERMEISTER; the engine's frame from F1VE) */
 #include "Engine.h"
+#include "EnvReach.h"
 #include <algorithm>
 #include <vector>
 
@@ -1061,7 +1062,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     for (int i = 0; i < 3; i++)
         envChunk(v.e[i], i, v, &et[i], &ek[i], &em[i]);
     /* the filter: FREQUENCY ten octaves from 20 Hz, TRACK, the envelope, the LFO, the pressure, MPE's slide */
-    float famt = (float)P[P_FE_AMT] / 127.0f;
+    float famt = (float)P[P_FE_AMT] / 127.0f + swtd_reach_more(&ENV_REACH, (float)P[P_FE_AMT]) / 8.0f;
     if (P[P_FE_VEL])
         famt *= 0.2f + 0.8f * v.vel;
     const float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
